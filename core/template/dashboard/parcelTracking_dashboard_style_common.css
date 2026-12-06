@@ -1,0 +1,575 @@
+/*
+ * parcelTracking - Widgets dashboard (unique et global) : mise en page commune à tous les thèmes
+ * Les couleurs sont définies par variables dans parcelTracking_dashboard_style_dark.css / parcelTracking_dashboard_style_light.css
+ */
+
+/* ---------- Conteneur ---------- */
+
+/* Même marge (12px) en haut, en bas et sur les côtés.
+   Toutes les hauteurs sont fixes : la hauteur du widget (widgetHeight dans les templates) en découle exactement. */
+.parcelTracking_flat {
+	display: flex !important;
+	flex-direction: column;
+	gap: 8px;
+	box-sizing: border-box !important;
+	padding: 12px !important;
+	overflow: hidden;
+	text-align: left;
+	line-height: normal;
+	background: var(--parceltracking-widget) !important;
+	border-radius: 18px !important;
+	box-shadow: var(--parceltracking-shadow);
+}
+
+.parcelTracking_flat *,
+.parcelTracking_flat *::before,
+.parcelTracking_flat *::after {
+	box-sizing: border-box;
+}
+
+/* Graphique de fond optionnel de Jeedom : hors du flux pour ne pas décaler le contenu */
+.parcelTracking_flat > .eqlogicbackgraph {
+	position: absolute !important;
+}
+
+/* ---------- Couleur de l'état du colis ---------- */
+
+/* Portée par le widget unique ou par chaque ligne du widget global (classe is-*) */
+.parcelTracking_flat,
+.parcelTracking_flat .is-unknown,
+.parcelTracking_flat.is-unknown { --pt-state: var(--parceltracking-muted); --pt-state-bg: var(--parceltracking-inset); }
+.parcelTracking_flat.is-accent, .parcelTracking_flat .is-accent { --pt-state: var(--parceltracking-accent); --pt-state-bg: var(--parceltracking-accent-bg); }
+.parcelTracking_flat.is-ok, .parcelTracking_flat .is-ok { --pt-state: var(--parceltracking-ok); --pt-state-bg: var(--parceltracking-ok-bg); }
+.parcelTracking_flat.is-warn, .parcelTracking_flat .is-warn { --pt-state: var(--parceltracking-warn); --pt-state-bg: var(--parceltracking-warn-bg); }
+.parcelTracking_flat.is-alert, .parcelTracking_flat .is-alert { --pt-state: var(--parceltracking-alert); --pt-state-bg: var(--parceltracking-alert-bg); }
+
+/* ---------- Barre de titre personnalisée ---------- */
+
+.parcelTracking_flat .pt-header {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 10px;
+	height: 40px;
+	padding: 0 2px;
+}
+
+.parcelTracking_flat .pt-logo {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 28px;
+	height: 28px;
+	font-size: 21px;
+	color: var(--pt-state);
+}
+
+.parcelTracking_flat.parcelTracking_widget_global .pt-logo {
+	color: var(--parceltracking-accent);
+}
+
+.parcelTracking_flat .pt-header__text {
+	flex: 1;
+	min-width: 0;
+}
+
+.parcelTracking_flat .pt-header__name {
+	display: block;
+	overflow: hidden;
+	font-size: 14.5px;
+	font-weight: 600;
+	line-height: 19px;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	color: var(--parceltracking-text) !important;
+	text-decoration: none !important;
+}
+
+.parcelTracking_flat .pt-header__name .object_name {
+	font-size: 11px;
+	font-weight: 400;
+	color: var(--parceltracking-dim);
+}
+
+.parcelTracking_flat .pt-header__sub {
+	overflow: hidden;
+	font-size: 11px;
+	line-height: 15px;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	color: var(--parceltracking-dim);
+}
+
+.parcelTracking_flat .pt-refresh {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	font-size: 13px;
+	color: #ffffff;
+	background: var(--parceltracking-icon) !important;
+	border: 0;
+	border-radius: 50% !important;		/* le cœur Jeedom impose son arrondi sur tous les boutons */
+	cursor: pointer;
+}
+
+.parcelTracking_flat .pt-refresh:hover {
+	filter: brightness(1.15);
+}
+
+/* ---------- Eléments génériques ---------- */
+
+.parcelTracking_flat .pt-card {
+	flex: none;
+	background: var(--parceltracking-card);
+	border: 1px solid var(--parceltracking-border);
+	border-radius: 13px;
+	box-shadow: var(--parceltracking-shadow);
+}
+
+.parcelTracking_flat .pt-label {
+	font-size: 11px;
+	line-height: 14px;
+	color: var(--parceltracking-muted);
+}
+
+.parcelTracking_flat .pt-value {
+	overflow: hidden;
+	font-size: 14.5px;
+	font-weight: 600;
+	line-height: 18px;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	color: var(--parceltracking-text);
+}
+
+.parcelTracking_flat .pt-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	min-width: 0;
+	height: 26px;
+	padding: 0 8px;
+	overflow: hidden;
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 24px;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	color: var(--parceltracking-muted);
+	background: var(--parceltracking-inset);
+	border: 1px solid var(--parceltracking-border);
+	border-radius: 8px;
+}
+
+.parcelTracking_flat .pt-chip--right {
+	flex: none;
+	margin-left: auto;
+	font-weight: 500;
+	cursor: copy;
+}
+
+.parcelTracking_flat .pt-card__title {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	height: 16px;
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 16px;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--parceltracking-muted);
+}
+
+.parcelTracking_flat .pt-card__title > i {
+	width: 14px;
+	font-size: 12px;
+	text-align: center;
+	color: var(--parceltracking-icon);
+}
+
+.parcelTracking_flat .pt-card__title > i.pt-state-icon {
+	color: var(--pt-state);
+}
+
+.parcelTracking_flat .pt-card__aside {
+	margin-left: auto;
+	font-size: 11.5px;
+	font-weight: 500;
+	letter-spacing: 0;
+	text-transform: none;
+	white-space: nowrap;
+	color: var(--parceltracking-muted);
+}
+
+.parcelTracking_flat .pt-card__aside b {
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--parceltracking-text);
+}
+
+/* ---------- Tuiles (widget unique) ---------- */
+
+.parcelTracking_flat .pt-status-grid {
+	display: grid;
+	flex: none;
+	grid-template-columns: 1fr 1fr;
+	gap: 8px;
+}
+
+.parcelTracking_flat .pt-status {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+	height: 54px;
+	padding: 0 10px;
+}
+
+.parcelTracking_flat .pt-status > div {
+	min-width: 0;
+}
+
+/* Icônes à la couleur de l'état du colis */
+.parcelTracking_flat .pt-status__icon {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 34px;
+	height: 34px;
+	font-size: 15px;
+	color: var(--pt-state);
+	background: var(--pt-state-bg);
+	border-radius: 10px;
+}
+
+/* ---------- Statut + voyants d'étapes (widget unique) ---------- */
+
+.parcelTracking_flat .pt-strip {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	height: 44px;
+	padding: 0 6px;
+}
+
+.parcelTracking_flat .pt-state-chip {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	height: 30px;		/* même hauteur que le surlignage des voyants */
+	padding: 0 10px;
+	font-size: 11.5px;
+	font-weight: 600;
+	white-space: nowrap;
+	color: var(--pt-state);
+	background: var(--pt-state-bg);
+	border-radius: 9px;
+}
+
+.parcelTracking_flat .pt-strip__sep {
+	align-self: stretch;
+	width: 1px;
+	margin: 2px 4px;
+	background: var(--parceltracking-border);
+}
+
+/* Étapes : franchie = couleur de l'état, en cours = surlignée, à venir = grise */
+.parcelTracking_flat .pt-step {
+	display: grid;
+	flex: 1;
+	place-items: center;
+	height: 30px;
+	font-size: 15px;
+	color: var(--parceltracking-dim);
+	border-radius: 9px;
+}
+
+.parcelTracking_flat .pt-step.is-done { color: var(--pt-state); }
+.parcelTracking_flat .pt-step.is-current { background: var(--pt-state-bg); }
+
+/* ---------- Progression (widget unique) ---------- */
+
+.parcelTracking_flat .pt-progress-card {
+	height: 113px;
+	padding: 10px 12px;
+}
+
+.parcelTracking_flat .pt-progress {
+	position: relative;
+	height: 8px;
+	margin-top: 8px;
+	overflow: hidden;
+	background: var(--parceltracking-track);
+	border-radius: 8px;
+}
+
+.parcelTracking_flat .pt-progress__fill {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: 0;
+	width: 0;
+	background: var(--pt-state);
+	border-radius: 8px;
+	transition: width 0.6s ease;
+}
+
+.parcelTracking_flat .pt-last {
+	margin-top: 8px;
+	overflow: hidden;
+	font-size: 13px;
+	font-weight: 600;
+	line-height: 17px;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	color: var(--parceltracking-text);
+}
+
+.parcelTracking_flat .pt-chips {
+	display: flex;
+	gap: 6px;
+	height: 26px;
+	margin-top: 8px;
+}
+
+/* ---------- Historique (widget unique) ---------- */
+
+.parcelTracking_flat .pt-history-card {
+	height: 176px;
+	padding: 10px 12px;
+}
+
+.parcelTracking_flat .pt-history {
+	height: 130px;
+	margin: 8px 0 0 0;
+	padding: 0;
+	overflow-y: auto;
+	list-style: none;
+}
+
+.parcelTracking_flat .pt-history li {
+	display: flex;
+	gap: 10px;
+}
+
+.parcelTracking_flat .pt-history__line {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	align-items: center;
+	width: 10px;
+}
+
+.parcelTracking_flat .pt-history__dot {
+	width: 8px;
+	height: 8px;
+	margin-top: 4px;
+	background: var(--parceltracking-track);
+	border-radius: 50%;
+}
+
+.parcelTracking_flat .pt-history li:first-child .pt-history__dot {
+	background: var(--pt-state);
+}
+
+.parcelTracking_flat .pt-history__rail {
+	flex: 1;
+	width: 2px;
+	margin: 3px 0;
+	background: var(--parceltracking-track);
+}
+
+.parcelTracking_flat .pt-history li:last-child .pt-history__rail {
+	visibility: hidden;
+}
+
+.parcelTracking_flat .pt-history__text {
+	flex: 1;
+	min-width: 0;
+	padding-bottom: 8px;
+}
+
+.parcelTracking_flat .pt-history__status {
+	font-size: 12.5px;
+	font-weight: 600;
+	line-height: 16px;
+	color: var(--parceltracking-text);
+}
+
+.parcelTracking_flat .pt-history__info {
+	font-size: 11px;
+	line-height: 14px;
+	color: var(--parceltracking-muted);
+}
+
+.parcelTracking_flat .pt-empty {
+	font-size: 11.5px;
+	line-height: 16px;
+	color: var(--parceltracking-dim);
+}
+
+/* ---------- Filtres (widget global) ---------- */
+
+.parcelTracking_flat .pt-filter {
+	flex: 1 1 auto;
+	min-width: 0;
+	height: 30px !important;
+	margin: 0 !important;
+	padding: 0 6px !important;
+	overflow: hidden;
+	font-size: 11px;
+	font-weight: 600;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	color: var(--parceltracking-muted) !important;
+	background: transparent !important;
+	border: 0 !important;
+	border-radius: 9px !important;
+	box-shadow: none !important;
+	cursor: pointer;
+}
+
+.parcelTracking_flat .pt-filter.is-selected {
+	color: var(--pt-state) !important;
+	background: var(--pt-state-bg) !important;
+}
+
+.parcelTracking_flat .pt-filter.is-selected.is-all {
+	color: var(--parceltracking-text) !important;
+	background: var(--parceltracking-inset) !important;
+}
+
+/* ---------- Liste des colis (widget global) ---------- */
+
+.parcelTracking_flat .pt-list {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.parcelTracking_flat .pt-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	height: 64px;
+	padding: 0 10px;
+}
+
+.parcelTracking_flat .pt-row.is-delivered {
+	opacity: 0.6;
+}
+
+.parcelTracking_flat .pt-row__body {
+	flex: 1;
+	min-width: 0;
+}
+
+.parcelTracking_flat .pt-row__top {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.parcelTracking_flat .pt-row__top .pt-value {
+	flex: 1;
+	min-width: 0;
+}
+
+.parcelTracking_flat .pt-row__when {
+	flex: none;
+	font-size: 11px;
+	line-height: 18px;
+	color: var(--parceltracking-dim);
+}
+
+.parcelTracking_flat .pt-row__info {
+	overflow: hidden;
+	font-size: 11px;
+	line-height: 14px;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	color: var(--parceltracking-muted);
+}
+
+.parcelTracking_flat .pt-row__info b {
+	font-weight: 600;
+	color: var(--pt-state);
+}
+
+.parcelTracking_flat .pt-row .pt-progress {
+	height: 4px;
+	margin-top: 7px;
+	border-radius: 4px;
+}
+
+.parcelTracking_flat .pt-row .pt-progress__fill {
+	border-radius: 4px;
+}
+
+.parcelTracking_flat .pt-row__remove {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 22px !important;
+	height: 22px !important;
+	margin: 0 !important;
+	padding: 0 !important;
+	font-size: 11px;
+	color: var(--parceltracking-dim) !important;
+	background: transparent !important;
+	border: 0 !important;
+	border-radius: 6px !important;
+	box-shadow: none !important;
+	cursor: pointer;
+}
+
+.parcelTracking_flat .pt-row__remove:hover {
+	color: var(--parceltracking-alert) !important;
+	background: var(--parceltracking-alert-bg) !important;
+}
+
+/* ---------- Actions ---------- */
+
+.parcelTracking_flat .pt-actions {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	height: 50px;
+	padding: 0 7px;
+}
+
+.parcelTracking_flat .pt-action {
+	display: grid;
+	flex: 1;
+	place-items: center;
+	width: auto !important;
+	min-width: 0;
+	height: 34px !important;
+	margin: 0 !important;
+	padding: 0 !important;
+	font-size: 15px;
+	color: var(--parceltracking-icon) !important;
+	background: var(--parceltracking-inset) !important;
+	cursor: pointer;
+	border: 1px solid var(--parceltracking-border) !important;
+	border-radius: 9px !important;
+	box-shadow: none !important;
+}
+
+.parcelTracking_flat .pt-action:not(:disabled):hover {
+	border-color: var(--parceltracking-icon) !important;
+}
+
+.parcelTracking_flat .pt-action:disabled {
+	opacity: 0.6;
+	color: var(--parceltracking-dim) !important;
+	cursor: not-allowed !important;
+}

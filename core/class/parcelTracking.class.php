@@ -165,38 +165,35 @@ class parcelTracking extends eqLogic {
         $totalParcels = count(eqLogic::byType('parcelTracking', true));
         $list = [ 
             'totalParcels' => $totalParcels,
+            'parcels' => []
         ];
         foreach (eqLogic::byType('parcelTracking', true) as $parcelTracking) {
             if ( $parcelTracking->getConfiguration('eqLogicType') != 'global') {
-                $status = $parcelTracking->getCmd('info','status')->execCmd();
-                if ( $parcelTracking->getCmd('info','states')->execCmd() != 'not available' && $parcelTracking->getCmd('info','states')->execCmd() != '') {
-                    $lastState = json_decode($parcelTracking->getCmd('info','states')->execCmd(),true);
-                    $list['parcels'][] = [ 
-                        'id' => $parcelTracking->getId(),
-                        'trackingId' => $parcelTracking->getConfiguration('trackingId'),
-                        'name' => $parcelTracking->getName(),
-                        'status' => $status,
-                        'lastDate' => $lastState['states'][0]['date'],
-                        'lastTime'=> $lastState['states'][0]['time'],
-                        'lastLocation' => $lastState['states'][0]['location'],
-                        'lastState' => $lastState['states'][0]['status']
-                    ];
-                }
-                else {
-                    $list['parcels'][] = [ 
-                        'id' => $parcelTracking->getId(),
-                        'trackingId' => $parcelTracking->getConfiguration('trackingId'),
-                        'name' => $parcelTracking->getName(),
-                        'status' => $status,
-                        'lastDate' => '',
-                        'lastTime'=> '',
-                        'lastLocation' => '',
-                        'lastState' => ''
-                    ];
-                }
+                $lastState = json_decode($parcelTracking->getParcelCmdValue('states'), true);
+                $hasState = ( is_array($lastState) && isset($lastState['states'][0]) );
+                $list['parcels'][] = [ 
+                    'id' => $parcelTracking->getId(),
+                    'trackingId' => $parcelTracking->getConfiguration('trackingId'),
+                    'name' => $parcelTracking->getName(),
+                    'status' => $parcelTracking->getParcelCmdValue('status'),
+                    'carrier' => $parcelTracking->getParcelCmdValue('carrier'),
+                    'lastEvent' => $parcelTracking->getParcelCmdValue('lastEvent'),
+                    'lastDate' => $hasState ? $lastState['states'][0]['date'] : '',
+                    'lastTime'=> $hasState ? $lastState['states'][0]['time'] : '',
+                    'lastLocation' => $hasState ? $lastState['states'][0]['location'] : '',
+                    'lastState' => $hasState ? $lastState['states'][0]['status'] : ''
+                ];
             }
         }
         return json_encode($list);   
+    }
+
+    /* Valeur d'une commande info ('' si la commande n'existe pas) */
+    public function getParcelCmdValue($logicalId) {
+
+        $cmd = $this->getCmd('info', $logicalId);
+        if ( !is_object($cmd) ) { return ''; }
+        return $cmd->execCmd();
     }
 
     public static function buildNotifications($name, $trackingId, $carrier, $status, $lastState, $lastDate, $lastTime, $lastLocation, $url) {
@@ -893,6 +890,26 @@ class parcelTracking extends eqLogic {
         foreach (eqLogic::byType('parcelTracking', true) as $parcelTracking) {		   
             $parcelTracking->refreshWidget();
         }	
+    }
+
+    /* Supprime tous les colis livrés (bouton du widget global) */
+    public static function removeDeliveredParcels()
+    {
+        log::add('parcelTracking', 'debug', '┌─Command execution : removeDeliveredParcels');
+        $nbRemoved = 0;
+        foreach (eqLogic::byType('parcelTracking', true) as $parcelTracking) {
+            if ( $parcelTracking->getConfiguration('eqLogicType') == 'global' || $parcelTracking->getParcelCmdValue('status') != 'Delivered' ) { continue; }
+            log::add('parcelTracking', 'debug', '| Remove delivered parcel '.$parcelTracking->getName().' (trackingId : '.$parcelTracking->getConfiguration('trackingId').')');
+            $parcelTracking->remove();                                          // preRemove() archive le colis sur 17Track s'il ne l'est pas déjà
+            $nbRemoved++;
+        }
+
+        foreach (eqLogic::byType('parcelTracking', true) as $parcelTracking) {
+            $parcelTracking->refreshWidget();
+        }
+        log::add('parcelTracking', 'debug', '| '.$nbRemoved.' delivered parcel(s) removed');
+        log::add('parcelTracking', 'debug', '└─End of removeDeliveredParcels');
+        return $nbRemoved;
     }
 
     public static function addParcel($name, $trackingId, $carrier)

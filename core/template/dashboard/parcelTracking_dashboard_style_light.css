@@ -1,58 +1,40 @@
-.parcelTracking_widget .container-fluid {
-	margin : 3px 3px 3px 3px !important;
-	padding : 0px 0px 0px 0px !important;
-}
+/*
+ * parcelTracking - Widgets dashboard (unique et global) : Thème clair (core2019_Light / Legacy)
+ * Uniquement les couleurs : la mise en page est dans parcelTracking_dashboard_style_common.css
+ */
 
-.parcelTracking_widget #tile {
-    margin : 3px 3px 3px 3px !important;
-	padding : 0px 0px 0px 0px !important;
-	background-color : rgb(var(--bg-color)) !important;
-	filter : contrast(105%);
-	border : solid;
-	border-width: 2px;
-	border-radius: 10px;
-	border-color: rgb(225,225,225);
-}
+.parcelTracking_flat {
 
-.parcelTracking_widget #titre_tile {
-	font-size : 12px;
-	color : var(--txt-color) !important;
-	text-align: left;
-	margin : 0px 0px 0px 0px !important;
-	padding : 5px 0px 0px 0px !important;
-}
+	/* Fond */
+	--parceltracking-widget: linear-gradient(180deg, #f1f4f8 0%, #eaeef3 100%);
 
-.parcelTracking_widget #icon_tile {
-	margin : 0px 0px 0px 0px !important;
-	padding : 23.5px 0px 0px 0px !important;
-}
+	/* Textes */
+	--parceltracking-text: #0f172a;
+	--parceltracking-muted: #5b6475;
+	--parceltracking-dim: #8a93a3;
 
-.parcelTracking_widget #value_tile {
-	font-size : 12px;
-	color : #000000 !important;
-	text-align: right;
-	margin : 0px 0px 0px 0px !important;
-	padding : 5px 5px 0px 0px !important;
-}
+	/* Surfaces */
+	--parceltracking-card: linear-gradient(180deg, #e4e8ee, #dde2e9);
+	--parceltracking-border: rgba(15, 23, 42, 0.08);
+	--parceltracking-inset: #d5dbe3;
+	--parceltracking-shadow: none;
 
-.parcelTracking_widget #list_states {
-	height: 170px;
-	width: 506px;
-	margin: 5px 0px;
-	overflow: auto;
-}
+	/* Barres de progression */
+	--parceltracking-track: #cbd2dc;
 
-.parcelTracking_widget .list-group-item {
-	background-color: transparent !important;
-	height:60px;
-	width:480px;
-	margin-bottom: 0px;
-	padding: 0px 0px 0px 0px;
-}
+	/* Icônes neutres, bouton Actualiser (bleu myBMW) */
+	--parceltracking-icon: #3a5a7a;
+	--parceltracking-icon-bg: rgba(58, 90, 122, 0.16);
 
-.parcelTracking_widget .span-item {
-	height: 60px;
-	padding: 10px 0px 0px 0px;
-	white-space: normal;
-	vertical-align: middle;
+	/* Accent : colis en cours d'acheminement */
+	--parceltracking-accent: #3a5a7a;
+	--parceltracking-accent-bg: rgba(58, 90, 122, 0.16);
+
+	/* États */
+	--parceltracking-ok: #059669;
+	--parceltracking-ok-bg: rgba(5, 150, 105, 0.10);
+	--parceltracking-warn: #d97706;
+	--parceltracking-warn-bg: rgba(217, 119, 6, 0.12);
+	--parceltracking-alert: #dc2626;
+	--parceltracking-alert-bg: rgba(220, 38, 38, 0.10);
 }

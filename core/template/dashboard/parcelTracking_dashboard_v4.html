@@ -1,74 +1,247 @@
-<div id="parcelTracking_widget_ID" class="eqLogic-widget eqLogic noResize parcelTracking_widget parcelTracking_widget_#id# parcelTracking" style="min-width:518px !important; max-width:518px !important; min-height:357px; max-height:357px; text-align:center; border:#border#; border-radius:#border-radius#; background-color:#background-color#; color:#color#; #style#;" data-eqType="#eqType#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" data-eqLogic_id="#id#" data-eqLogic_uid="#uid#" data-version="dashboard">
+<div class="eqLogic-widget eqLogic noResize parcelTracking parcelTracking_flat parcelTracking_widget parcelTracking_widget_#id# is-unknown" style="min-width:385px !important; max-width:385px !important; min-height:603px; max-height:603px; border:#border#; color:#color#; #style#;" data-eqType="#eqType#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" data-eqLogic_id="#id#" data-eqLogic_uid="#uid#" data-version="dashboard">
 
-	<div class="text-center widget-name">
-		<span class="reportModeVisible">#name_display#<span class="object_name">#object_name#</span></span>
-	   	<a href="#eqLink#" class="reportModeHidden" style="color:var(--eqTitle-color)!important;">#name_display#<span class="object_name">#object_name#</span></a>
-	   	<span class="cmd refresh pull-right cursor" data-cmd_id="#refresh_id#" onclick="jeedom.cmd.execute({id: #refresh_id#});" title="{{Rafraichir les informations}}">
-		   <i class="fas fa-sync" style="color:var(--eqTitle-color)!important;"></i>
-	   	</span>
-		<span class="cmd refresh pull-right cursor" onclick="addParcel()" title="{{Ajouter un colis}}">
-			<i class="fas fa-plus" style="color:var(--eqTitle-color)!important;"></i>
-		</span>
-		<span class="cmd refresh pull-right cursor" onclick="removeParcel('#id#', '#name_display#')" title="{{Supprimer le colis}}">
-			<i class="fas fa-trash" style="color:var(--eqTitle-color)!important;"></i>
-		</span>
-	</div>
-			
-	<div class="container-fluid">
-		
-		<div>
-			
-			<div class="col-xs-4" id="tile" style="height:130px; width:150px;">
-				<div class="col-xs-12" id="icon_tile" style="height:130px; "><span class="Cmd#status_id#"></span></div>
-			</div>
-			
-			<div class="col-xs-8" id="tile" style="height:130px; width:350px;">
-				<div class="col-xs-4" id="titre_tile" style="height:25px;">{{N° Colis}}</div>
-				<div class="col-xs-8" id="value_tile" style="height:25px;">#trackingId#id##</div>
-				<div class="col-xs-6" id="titre_tile" style="height:25px;">{{Transporteur}}</div>
-				<div class="col-xs-6" id="value_tile" style="height:25px;"><span class="Cmd#carrier_id#"></span></div>
-				<div class="col-xs-6" id="titre_tile" style="height:25px;">{{Origine}}</div>
-				<div class="col-xs-6" id="value_tile" style="height:25px;"><span class="Cmd#origin_id#"></span></span></div>
-				<div class="col-xs-6" id="titre_tile" style="height:25px;">{{Destination}}</div>
-				<div class="col-xs-6" id="value_tile" style="height:25px;"><span class="Cmd#destination_id#"></span></div>
-				<div class="col-xs-6" id="titre_tile" style="height:25px;">{{Date de livraison}}</div>
-				<div class="col-xs-6" id="value_tile" style="height:25px;"><span class="Cmd#deliveryDate_id#"></span></div>
-			</div>
-			
-			<div class="col-xs-12" id="tile" style="height:185px; width:506px;">
-				<div id="list_states" class="label Cmd#states_id# table_states#id# "></div>
-			</div>
-					
+	<!-- Barre de titre personnalisée : icône à la couleur de l'état, nom, dernier évènement et rafraichissement -->
+	<div class="pt-header">
+		<span class="pt-logo"><i class="fas fa-box"></i></span>
+		<div class="pt-header__text">
+			<a href="#eqLink#" class="pt-header__name">#name_display# <span class="object_name">#object_name#</span></a>
+			<div class="pt-header__sub">{{Dernière mise à jour}} : <span class="lastEvent#id#">-</span></div>
 		</div>
-		
+		<button type="button" class="pt-refresh pt-cmd" data-cmd_id="#refresh_id#" title="{{Rafraichir les informations}}"><i class="fas fa-sync-alt"></i></button>
 	</div>
-	
+
+	<!-- Informations : transporteur, trajet, date d'expédition, livraison -->
+	<div class="pt-status-grid">
+		<div class="pt-card pt-status">
+			<span class="pt-status__icon"><i class="fas fa-truck"></i></span>
+			<div><div class="pt-label">{{Transporteur}}</div><div class="pt-value carrier#id#">-</div></div>
+		</div>
+		<div class="pt-card pt-status">
+			<span class="pt-status__icon"><i class="fas fa-globe-europe"></i></span>
+			<div><div class="pt-label">{{Trajet}}</div><div class="pt-value route#id#">-</div></div>
+		</div>
+		<div class="pt-card pt-status">
+			<span class="pt-status__icon"><i class="fas fa-paper-plane"></i></span>
+			<div><div class="pt-label">{{Expédié le}}</div><div class="pt-value shipped#id#">-</div></div>
+		</div>
+		<div class="pt-card pt-status">
+			<span class="pt-status__icon"><i class="far fa-calendar-alt"></i></span>
+			<div><div class="pt-label">{{Livraison}}</div><div class="pt-value delivery#id#">-</div></div>
+		</div>
+	</div>
+
+	<!-- Statut et voyants d'étapes -->
+	<div class="pt-card pt-strip">
+		<span class="pt-state-chip stateLabel#id#">-</span>
+		<span class="pt-strip__sep"></span>
+		<span class="pt-step step#id#" title="{{Pris en charge}}"><i class="fas fa-box"></i></span>
+		<span class="pt-step step#id#" title="{{En transit}}"><i class="fas fa-truck"></i></span>
+		<span class="pt-step step#id#" title="{{Point de retrait / en livraison}}"><i class="fas fa-map-marker-alt"></i></span>
+		<span class="pt-step step#id#" title="{{Livré}}"><i class="fas fa-check"></i></span>
+	</div>
+
+	<!-- Progression : étape, barre, dernier évènement -->
+	<div class="pt-card pt-progress-card">
+		<div class="pt-card__title"><i class="fas fa-chart-line pt-state-icon"></i>{{Progression}}
+			<span class="pt-card__aside">{{Étape}} <b class="stepText#id#">0/4</b></span>
+		</div>
+		<div class="pt-progress"><div class="pt-progress__fill progressFill#id#"></div></div>
+		<div class="pt-last lastState#id#">-</div>
+		<div class="pt-chips">
+			<span class="pt-chip lastLocationChip#id#" title="{{Lieu}}"><i class="fas fa-map-marker-alt"></i><span class="lastLocation#id#">-</span></span>
+			<span class="pt-chip lastTimeChip#id#" title="{{Date du dernier évènement}}"><i class="far fa-clock"></i><span class="lastTime#id#">-</span></span>
+			<span class="pt-chip pt-chip--right copyTrackingId#id#" title="{{Copier le numéro de suivi}}">#trackingId#id##</span>
+		</div>
+	</div>
+
+	<!-- Historique des évènements -->
+	<div class="pt-card pt-history-card">
+		<div class="pt-card__title"><i class="fas fa-list-ul"></i>{{Historique}}
+			<span class="pt-card__aside historyCount#id#"></span>
+		</div>
+		<ol class="pt-history history#id#"></ol>
+	</div>
+
+	<!-- Actions -->
+	<div class="pt-card pt-actions">
+		<button type="button" class="pt-action addParcel#id#" title="{{Ajouter un colis}}"><i class="fas fa-plus"></i></button>
+		<button type="button" class="pt-action copyTrackingId#id#" title="{{Copier le numéro de suivi}}"><i class="far fa-copy"></i></button>
+		<button type="button" class="pt-action openTracking#id#" title="{{Ouvrir le suivi sur 17Track}}"><i class="fas fa-external-link-alt"></i></button>
+		<button type="button" class="pt-action removeParcel#id#" title="{{Supprimer le colis}}"><i class="fas fa-trash-alt"></i></button>
+	</div>
+
 	#divGraphInfo#
-	
+
 	<script>
-    
-		//----- Theme colors & optional parameters
-		function setTheme#id#() {
-			var link = document.createElement('link');
-			link.type = 'text/css';
-			link.rel = 'stylesheet';
-			
-			if ($('body').attr('data-theme').endsWith('Dark')) {
-				link.href = 'plugins/parcelTracking/core/template/dashboard/parcelTracking_dashboard_style_dark.css';
-			}
-			else if ($('body').attr('data-theme').endsWith('Light') || $('body').attr('data-theme').endsWith('Legacy')) {
-				link.href = 'plugins/parcelTracking/core/template/dashboard/parcelTracking_dashboard_style_light.css';
-			}
-			document.head.appendChild(link);
+
+		var widget#id# = $('.parcelTracking_widget_#id#');
+		var trackingId#id# = '#trackingId#id##';
+
+		// Hauteur exacte (contenu à hauteurs fixes + 12px de marge en haut et en bas, cf. parcelTracking_dashboard_style_common.css)
+		var widgetHeight#id# = 603;
+		widget#id#.css('min-height', widgetHeight#id#);
+		widget#id#.css('max-height', widgetHeight#id#);
+
+
+		//----- Statuts : libellé, couleur (classe is-*) et étape (0 à 3, -1 si aucune)
+		var parcelStatus#id# = {
+			InfoReceived: { label: "{{Pris en charge}}", level: 'accent', step: 0 },
+			InTransit: { label: "{{En transit}}", level: 'accent', step: 1 },
+			OutForDelivery: { label: "{{En livraison}}", level: 'accent', step: 2 },
+			AvailableForPickup: { label: "{{À retirer}}", level: 'warn', step: 2 },
+			Delivered: { label: "{{Livré}}", level: 'ok', step: 3 },
+			DeliveryFailure: { label: "{{Échec de livraison}}", level: 'alert', step: 2 },
+			Exception: { label: "{{Exception}}", level: 'alert', step: 1 },
+			Expired: { label: "{{Expiré}}", level: 'alert', step: -1 },
+			NotFound: { label: "{{Introuvable}}", level: 'unknown', step: -1 }
+		};
+		var currentStatus#id# = '';
+		var deliveryDate#id# = '';
+		var origin#id# = '';
+		var destination#id# = '';
+
+
+		//----- Helpers
+		function getStatus#id#(status) {
+			return parcelStatus#id#[status] || { label: "{{Inconnu}}", level: 'unknown', step: -1 };
 		}
 
-		function timedSetTheme#id#(occurence = 0){
-			if ($('.parcelTracking_widget_#id#').length == 0) {
+		// Valeur exploitable d'une commande ('', 'Indisponible', 'not available' -> '')
+		function cleanValue#id#(value) {
+			value = (value == null) ? '' : String(value).trim();
+			if ( value == '' || value == "{{Indisponible}}" || value == 'not available' || value == 'Indisponible' )  { return ''; }
+			return value;
+		}
+
+		// Date ISO (2026-12-05T08:42:00+01:00) -> 05/12 à 08:42 (ou 05/12/2026 avec dayOnly)
+		function formatDate#id#(value, dayOnly) {
+			value = cleanValue#id#(value);
+			if ( value == '' || isNaN(Date.parse(value)) )  { return ''; }
+			var date = new Date(value);
+			var day = String(date.getDate()).padStart(2, '0') + '/' + String(date.getMonth() + 1).padStart(2, '0');
+			var time = String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0');
+			if ( dayOnly )  { return day + '/' + date.getFullYear(); }
+			return day + " {{à}} " + time;
+		}
+
+		// Historique (commande states) : tableau des évènements, le plus récent en premier
+		function parseStates#id#(value) {
+			try {
+				var data = JSON.parse(value);
+				if ( data && Array.isArray(data.states) )  { return data.states; }
+			} catch (e) {}
+			return [];
+		}
+
+		function setText#id#(selector, text) {
+			widget#id#.find(selector).text(text == '' ? '-' : text);
+		}
+
+		function updateRoute#id#() {
+			var from = cleanValue#id#(origin#id#);
+			var to = cleanValue#id#(destination#id#);
+			setText#id#('.route#id#', (from == '' && to == '') ? '' : (from || '?') + ' → ' + (to || '?'));
+		}
+
+		function updateDelivery#id#() {
+			var text = "{{Non livré}}";
+			if ( currentStatus#id# == 'Delivered' )  { text = formatDate#id#(deliveryDate#id#, true) || "{{Livré}}"; }
+			else if ( currentStatus#id# == 'AvailableForPickup' )  { text = "{{Au point relais}}"; }
+			setText#id#('.delivery#id#', text);
+		}
+
+
+		//----- Actions
+		widget#id#.on('click', '.pt-cmd', function () {
+			jeedom.cmd.execute({id: $(this).data('cmd_id')});
+		});
+
+		widget#id#.on('click', '.addParcel#id#', function () {
+			if ( $('#mod_addParcel').length == 0 )  {
+				$('body').append('<div id="mod_addParcel" style="overflow-x: hidden; overflow-y: hidden;"/>');
+				$('#mod_addParcel').dialog({
+					create: function(event, ui) { $(this).closest(".ui-dialog").find(".ui-dialog-titlebar").remove(); },		// Supprime la barre de titre entière
+					autoOpen: false,
+					modal: true,
+					width: 400,
+					height: 209
+				});
+			}
+			$('#mod_addParcel').load('index.php?v=d&plugin=parcelTracking&modal=addParcel.parcelTracking&eqLogic_id=#id#').dialog('open');
+		});
+
+		widget#id#.on('click', '.copyTrackingId#id#', function () {
+			var text = trackingId#id#;
+			var done = function () { $('#div_alert').showAlert({message: "{{Numéro de suivi copié}}", level: 'success'}); };
+			if ( navigator.clipboard && window.isSecureContext )  {
+				navigator.clipboard.writeText(text).then(done);
+				return;
+			}
+			// Jeedom en http : copie via un champ temporaire
+			var field = $('<textarea readonly style="position:fixed; top:-1000px;"></textarea>').val(text).appendTo('body');
+			field[0].select();
+			try { document.execCommand('copy'); done(); } catch (e) {}
+			field.remove();
+		});
+
+		widget#id#.on('click', '.openTracking#id#', function () {
+			window.open('https://t.17track.net/#nums=' + encodeURIComponent(trackingId#id#), '_blank', 'noopener');
+		});
+
+		widget#id#.on('click', '.removeParcel#id#', function () {
+			if ( !confirm("{{Etes-vous sûr de vouloir supprimer le colis}} " + widget#id#.find('.pt-header__name').contents().first().text().trim() + " ?") )  { return; }
+			$.ajax({
+				type: "POST",
+				url: "plugins/parcelTracking/core/ajax/parcelTracking.ajax.php",
+				data: { action: "removeParcel", eqLogicId: '#id#' },
+				dataType: 'json',
+				error: function (request, status, error) { handleAjaxError(request, status, error); },
+				success: function (data) {
+					if ( data.state != 'ok' )  {
+						$('#div_alert').showAlert({message: "{{Erreur lors de la suppression du colis}}", level: 'danger'});
+						return;
+					}
+					$('#div_alert').showAlert({message: "{{Colis supprimé}}", level: 'success'});
+					widget#id#.remove();
+				}
+			});
+		});
+
+
+		//----- Theme colors
+		// Charge (ou remplace) une feuille de style : un seul <link> par fichier, même avec plusieurs widgets / changements de thème
+		function loadCss#id#(key, href) {
+			var link = document.querySelector('link[data-parceltracking-css="' + key + '"]');
+			if ( !link )  {
+				link = document.createElement('link');
+				link.rel = 'stylesheet';
+				link.setAttribute('data-parceltracking-css', key);
+				document.head.appendChild(link);
+			}
+			if ( link.getAttribute('href') != href )  {
+				link.href = href;
+			}
+		}
+
+		function setTheme#id#() {
+			var css = $('body').attr('data-theme').endsWith('Dark') ? 'dark' : 'light';
+			loadCss#id#('dashboard_common', 'plugins/parcelTracking/core/template/dashboard/parcelTracking_dashboard_style_common.css');
+			loadCss#id#('dashboard_theme', 'plugins/parcelTracking/core/template/dashboard/parcelTracking_dashboard_style_' + css + '.css');
+		}
+
+		$('body').on('changeThemeEvent', function (event, theme) {
+			setTheme#id#();
+		});
+
+
+		//----- Initialization
+		function timedSetTheme#id#(occurence = 0) {
+			if ( $('.parcelTracking_widget_#id#').length == 0 )  {
 				return;
 			}
 			if ( $('body')[0].hasAttribute('data-theme') != true )  {
 				occurence++;
-				if (occurence > 40){
+				if ( occurence > 40 )  {
 					return;
 				}
 				setTimeout( () => { timedSetTheme#id#(occurence); }, 500 );
@@ -76,133 +249,91 @@
 			}
 			setTheme#id#();
 		}
-		
+
 		if ( $('body')[0].hasAttribute('data-theme') == true )  {
 			setTheme#id#();
 		}
 		else  {
 			timedSetTheme#id#(0);
 		}
-			
-		$('body').on('changeThemeEvent', function (event,theme) {
-			setTheme#id#();
-		});
-		
-		//----- Icon status
+
+
+		//----- Dashboard display update
+
+		//----- Status : couleur du widget, libellé, voyants d'étapes, progression
 		jeedom.cmd.update['#status_id#'] = function(_options) {
-			
-			if ( _options.display_value == 'Delivered') { $('.Cmd#status_id#').empty().append('<span><img src="plugins/parcelTracking/core/img/status-delivered.png" height="80" title="{{Délivré}}"/></span>'); }
-			else if ( _options.display_value == 'DeliveryFailure') { $('.Cmd#status_id#').empty().append('<span><img src="plugins/parcelTracking/core/img/status-delayed.png" height="80" title="{{Echec de livraison}}"/></span>'); }
-			else if ( _options.display_value == 'Exception') { $('.Cmd#status_id#').empty().append('<span><img src="plugins/parcelTracking/core/img/status-exception.png" height="80" title="{{Exception}}"/></span>'); }
-			else if ( _options.display_value == 'OutForDelivery') { $('.Cmd#status_id#').empty().append('<span><img src="plugins/parcelTracking/core/img/status-transit.png" height="80" title="{{En cours de livraison}}"/></span>'); }
-			else if ( _options.display_value == 'AvailableForPickup') { $('.Cmd#status_id#').empty().append('<span><img src="plugins/parcelTracking/core/img/status-pickup.png" height="80" title="{{Arrivé au point de retrait}}"/></span>'); }
-			else if ( _options.display_value == 'InTransit') { $('.Cmd#status_id#').empty().append('<span><img src="plugins/parcelTracking/core/img/status-transit.png" height="80" title="{{En transit}}"/></span>'); }
-			else if ( _options.display_value == 'InfoReceived') { $('.Cmd#status_id#').empty().append('<span><img src="plugins/parcelTracking/core/img/status-info.png" height="80" title="{{Informations de prise en charge reçues}}"/></span>'); }
-			else if ( _options.display_value == 'Expired') { $('.Cmd#status_id#').empty().append('<span><img src="plugins/parcelTracking/core/img/status-delayed.png" height="80" title="{{Expiré}}"/></span>'); }
-			else if ( _options.display_value == 'NotFound') { $('.Cmd#status_id#').empty().append('<span><img src="plugins/parcelTracking/core/img/status-exception.png" height="80" title="{{Numéro de tracking inconnu}}"/></span>'); }
-			else { $('.Cmd#status_id#').empty().append('<span><img src="plugins/parcelTracking/core/img/status-exception.png" height="80" title="{{Inconnu}}"/></span>'); }
+			currentStatus#id# = cleanValue#id#(_options.display_value);
+			var status = getStatus#id#(currentStatus#id#);
+			var step = Math.max(-1, Math.min(3, status.step));
+
+			widget#id#.removeClass('is-accent is-ok is-warn is-alert is-unknown').addClass('is-' + status.level);
+			widget#id#.find('.stateLabel#id#').text(status.label);
+			widget#id#.find('.step#id#').each(function (index) {
+				$(this).toggleClass('is-done', index <= step).toggleClass('is-current', index == step);
+			});
+			widget#id#.find('.progressFill#id#').css('width', ((step + 1) * 25) + '%');
+			widget#id#.find('.stepText#id#').text((step + 1) + '/4');
+			updateDelivery#id#();
 		}
-		jeedom.cmd.update['#status_id#']({display_value:'#status#'});		
-		
+		jeedom.cmd.update['#status_id#']({display_value: '#status#'});
+
 		//----- Infos
 		jeedom.cmd.update['#carrier_id#'] = function(_options) {
-			$('.Cmd#carrier_id#').empty().append('<span>'+_options.display_value+'</span>');
+			setText#id#('.carrier#id#', cleanValue#id#(_options.display_value));
 		}
-		jeedom.cmd.update['#carrier_id#']({display_value:'#carrier#'});
+		jeedom.cmd.update['#carrier_id#']({display_value: '#carrier#'});
 
 		jeedom.cmd.update['#origin_id#'] = function(_options) {
-			$('.Cmd#origin_id#').empty().append('<span>'+_options.display_value+'</span>');
+			origin#id# = _options.display_value;
+			updateRoute#id#();
 		}
-		jeedom.cmd.update['#origin_id#']({display_value:'#origin#'});
-		
+		jeedom.cmd.update['#origin_id#']({display_value: '#origin#'});
+
 		jeedom.cmd.update['#destination_id#'] = function(_options) {
-			$('.Cmd#destination_id#').empty().append('<span>'+_options.display_value+'</span>');
+			destination#id# = _options.display_value;
+			updateRoute#id#();
 		}
-		jeedom.cmd.update['#destination_id#']({display_value:'#destination#'});
+		jeedom.cmd.update['#destination_id#']({display_value: '#destination#'});
 
 		jeedom.cmd.update['#deliveryDate_id#'] = function(_options) {
-			if ( !isNaN(Date.parse(_options.display_value)) ) {
-				var date = new Date(_options.display_value);
-				var day = String(date.getDate()).padStart(2, '0');
-				var month = String(date.getMonth() + 1).padStart(2, '0'); // Les mois sont indexés à partir de 0
-				var year = date.getFullYear();
-				var hours = String(date.getHours()).padStart(2, '0');
-				var minutes = String(date.getMinutes()).padStart(2, '0');
-				var formattedDateTime = day + "/" + month + "/" + year + " " + hours + ":" + minutes;
-				$('.Cmd#deliveryDate_id#').empty().append('<span>'+formattedDateTime+'</span>');
-			}
-			else { $('.Cmd#deliveryDate_id#').empty().append('<span>'+_options.display_value+'</span>'); }
+			deliveryDate#id# = _options.display_value;
+			updateDelivery#id#();
 		}
-		jeedom.cmd.update['#deliveryDate_id#']({display_value:'#deliveryDate#'});
-		
-		//----- States
+		jeedom.cmd.update['#deliveryDate_id#']({display_value: '#deliveryDate#'});
+
+		jeedom.cmd.update['#lastEvent_id#'] = function(_options) {
+			setText#id#('.lastEvent#id#', formatDate#id#(_options.display_value, false));
+		}
+		jeedom.cmd.update['#lastEvent_id#']({display_value: '#lastEvent#'});
+
+		jeedom.cmd.update['#lastState_id#'] = function(_options) {
+			setText#id#('.lastState#id#', cleanValue#id#(_options.display_value));
+		}
+		jeedom.cmd.update['#lastState_id#']({display_value: '#lastState#'});
+
+		//----- Historique : liste, date d'expédition (plus ancien évènement), lieu et heure du dernier évènement
 		jeedom.cmd.update['#states_id#'] = function(_options) {
-			
-			var isJSON;
-			try {
-        		jQuery.parseJSON(_options.display_value);
-        		isJSON =  true;
-    		} catch (e) {
-        		isJSON =  false;
-    		}
-			if ( isJSON == true ) {
-				var table = jQuery.parseJSON(_options.display_value);
-				var nb_state = Object.keys(table.states).length
-										
-				var table_html= "";
-				table_html += '<ul class="list-group" style="text-align: left">';
-				jQuery.each(table.states,function(key,state){
-					table_html += '<li class="list-group-item"><span class="label span-item" style="width:90px;">'+state.date+'<br>'+state.time+'</span><img src="plugins/parcelTracking/core/img/bullet-point.png" height="60"/><span class="label span-item" style="width:330px; text-align:left;">'+state.status+'<br>'+state.location+'</span></li>'
-				});
-				table_html += '</ul>';
-				$('.table_states#id#').empty().append(table_html);
+			var states = parseStates#id#(_options.display_value);
+			var list = widget#id#.find('.history#id#').empty();
+
+			$.each(states, function (index, state) {
+				var info = [ (state.date || '') + ' ' + (state.time || ''), state.location || '' ].map(function (part) { return part.trim(); }).filter(Boolean).join(' · ');
+				var item = $('<li><span class="pt-history__line"><span class="pt-history__dot"></span><span class="pt-history__rail"></span></span><div class="pt-history__text"><div class="pt-history__status"></div><div class="pt-history__info"></div></div></li>');
+				item.find('.pt-history__status').text(state.status || '-');
+				item.find('.pt-history__info').text(info);
+				list.append(item);
+			});
+			if ( states.length == 0 )  {
+				list.append($('<li class="pt-empty"></li>').text("{{Aucun évènement pour le moment}}"));
 			}
-		}
-		jeedom.cmd.update['#states_id#']({display_value:'#states#'});
 
-		//----- Remove parcel
-		function removeParcel(eqLogicId, name) {
-			var check = confirm("{{Etes-vous sûr de vouloir supprimer le colis }}" + name + " ?");
-        	if (check == true) {
-				$.ajax({
-					type: "POST",
-					url: "plugins/parcelTracking/core/ajax/parcelTracking.ajax.php",
-					data: {
-						action: "removeParcel",
-						eqLogicId: eqLogicId,
-					},
-					dataType: 'json',
-					error: function (request, status, error) {
-						handleAjaxError(request, status, error);
-					},
-					success: function (data) { 			
-
-						if (data.state != 'ok') {
-							$('#div_alert').showAlert({message: '{{Erreur lors de la suppression du colis}}', level: 'danger'});
-							return;
-						}
-						else  {
-							$('#div_alert').showAlert({message: '{{Colis supprimé}}', level: 'success'});
-						}
-					}
-				});
-			}
+			widget#id#.find('.historyCount#id#').text(states.length + ' ' + (states.length > 1 ? "{{évènements}}" : "{{évènement}}"));
+			setText#id#('.shipped#id#', states.length > 0 ? (states[states.length - 1].date || '') : '');
+			setText#id#('.lastLocation#id#', states.length > 0 ? (states[0].location || '') : '');
+			setText#id#('.lastTime#id#', states.length > 0 ? ((states[0].date || '').substring(0, 5) + ' · ' + (states[0].time || '')) : '');
 		}
+		jeedom.cmd.update['#states_id#']({display_value: '#states#'});
 
-		//----- Add parcel
-		function addParcel() {
-			$('#mod_addParcel').dialog({title: "Ajout Colis"});
-			$('body').append('<div id="mod_addParcel" style="overflow-x: hidden; overflow-y: hidden;"/>');
-							$("#mod_addParcel").dialog({
-									create: function(event, ui) { $(this).closest(".ui-dialog").find(".ui-dialog-titlebar").remove(); }, // Supprime la barre de titre entière
-									autoOpen: false,
-									modal: true,
-									width: 400,
-									height: 209,
-							});
-			$('#mod_addParcel').load('index.php?v=d&plugin=parcelTracking&modal=addParcel.parcelTracking&eqLogic_id='+'#id#').dialog('open');
-		}
-			
 	</script>
 
 </div>

@@ -35,6 +35,11 @@ try {
 		ajax::success($result);
 	}
 
+    if (init('action') == 'removeDeliveredParcels') {
+		$result = parcelTracking::removeDeliveredParcels();
+		ajax::success($result);
+	}
+
     if (init('action') == 'addParcel') {
 		$result = parcelTracking::addParcel(init('name'), init('trackingId'), init('carrier'));
 		ajax::success($result);
