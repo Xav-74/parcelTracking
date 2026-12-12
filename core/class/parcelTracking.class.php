@@ -133,38 +133,32 @@ class parcelTracking extends eqLogic {
         }
     }
 
+    /* Applique la visibilité des équipements selon le choix du widget (all, one, plus, none) */
     public static function setIsVisibleEqlogics($mode) {
 
+        if ( $mode == '' ) { $mode = 'all'; }
         foreach (eqLogic::byType('parcelTracking', true) as $parcelTracking) {
-            if ( $mode == 'one' || $mode == 'none' ) {
-                if ( $parcelTracking->getConfiguration('eqLogicType') == 'global' ) {
-                    if ( $parcelTracking->getIsVisible() == 0 ) {
-                        $parcelTracking->setIsVisible(1);
-                        $parcelTracking->save();
-                    }
-                }
-                else if ( $parcelTracking->getIsVisible() == 1 ) {
-                    $parcelTracking->setIsVisible(0);
-                    $parcelTracking->save();
-                }
-            }
-            else if ( $mode == 'all' ) {
-                if ( $parcelTracking->getConfiguration('eqLogicType') == 'global' ) {
-                    if ( $parcelTracking->getIsVisible() == 1 ) {
-                        $parcelTracking->setIsVisible(0);
-                        $parcelTracking->save();
-                    }
-                }
-                else if ( $parcelTracking->getIsVisible() == 0 ) {
-                    $parcelTracking->setIsVisible(1);
-                    $parcelTracking->save();
-                }
-            }
-            else if ( $mode == 'plus' ) {
-                $parcelTracking->setIsVisible(1);
-                $parcelTracking->save();
+            $isGlobal = ( $parcelTracking->getConfiguration('eqLogicType') == 'global' );
+            if ( $mode == 'one' || $mode == 'none' ) { $visible = $isGlobal ? 1 : 0; }
+            else if ( $mode == 'all' ) { $visible = $isGlobal ? 0 : 1; }
+            else { $visible = 1; }                                                          // plus : widgets par colis + widget global
+
+            if ( $parcelTracking->getIsVisible() != $visible ) {
+                $parcelTracking->setIsVisible($visible);
+                $parcelTracking->save(true);
             }
         }
+    }
+
+    /* Appelée par Jeedom à l'enregistrement du choix du widget dans la configuration du plugin */
+    public static function postConfig_defaultWidget($value) {
+
+        log::add('parcelTracking', 'debug', '┌─Command execution : apply widget mode ('.$value.')');
+        self::setIsVisibleEqlogics($value);
+        foreach (eqLogic::byType('parcelTracking', true) as $parcelTracking) {
+            $parcelTracking->refreshWidget();
+        }
+        log::add('parcelTracking', 'debug', '└─End of apply widget mode');
     }
 
     public static function buidListWidget() {
@@ -771,16 +765,13 @@ class parcelTracking extends eqLogic {
 			
 		// On definit le template à appliquer par rapport aux paramètre du plugin
 		if ( config::byKey('defaultWidget', 'parcelTracking') == "one" ) { 
-            $this->setIsVisibleEqlogics("one");
             $replace['#listParcels#'] = $this->buidListWidget();
             $template = 'parcelTracking_global_dashboard_v4';
         }
 		else if ( config::byKey('defaultWidget', 'parcelTracking') == "all" || config::byKey('defaultWidget', 'parcelTracking') == "" ) {
-            $this->setIsVisibleEqlogics("all");
             $template = 'parcelTracking_dashboard_v4'; 
         }
         else if ( config::byKey('defaultWidget', 'parcelTracking') == "plus" ) {
-            $this->setIsVisibleEqlogics("plus");
             if ( $this->getConfiguration('eqLogicType') == 'global') {
                 $replace['#listParcels#'] = $this->buidListWidget();
                 $template = 'parcelTracking_global_dashboard_v4';

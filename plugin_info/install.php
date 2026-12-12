@@ -74,6 +74,10 @@ function parcelTracking_update() {
         log::add('parcelTracking', 'debug', 'Updating plugin commands done for eqLogic '. $eqLogic->getHumanName());
     }
 	
+    // Visibilité du widget global et des widgets par colis selon le choix du widget
+    parcelTracking::setIsVisibleEqlogics(config::byKey('defaultWidget', 'parcelTracking'));
+    log::add('parcelTracking', 'debug', 'Widget visibility applied');
+
     config::remove('apiKey', 'parcelTracking');
     config::remove('language', 'parcelTracking');
     message::add('parcelTracking', __('Merci pour la mise à jour du plugin Suivi colis. Consultez les notes de version avant utilisation et n\'hésitez pas à laisser un avis sur le Market Jeedom !',__FILE__));
