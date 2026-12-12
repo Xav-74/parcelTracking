@@ -7,6 +7,8 @@ if (!isConnect('admin')) {
 // Déclaration des variables obligatoires
 $plugin = plugin::byId('parcelTracking');
 sendVarToJS('eqType', $plugin->getId());
+sendVarToJS('ship24Enabled', ( config::byKey('ship24ApiKey', 'parcelTracking') != '' ) ? 1 : 0);
+sendVarToJS('ship24Quota', config::byKey('ship24Quota', 'parcelTracking'));
 $eqLogics = eqLogic::byType($plugin->getId());
 
 ?>
@@ -208,26 +210,59 @@ $eqLogics = eqLogic::byType($plugin->getId());
 									<sup><i class="fas fa-question-circle tooltips" title="{{Optionnel - Choisissez le transporteur utilisé}}"></i></sup>
 								</label>
 								<div class="col-sm-6">
-									<div class="input-group" style="margin-bottom:0px !important">
-										<div style="position: relative; margin-bottom: 5px;">
-											<i class="fas fa-search" style="position: absolute; left: 10px; top: 10px; pointer-events: none; z-index:5;"></i>
-											<input type="text" id="searchCarrier" class="form-control"  style="margin: 1px 0px 1px 0px; padding-left: 35px !important;" placeholder="{{Rechercher...}}">
-										</div>
-            							<select id="sel_carrier" class="eqLogicAttr form-control" style="margin: 0px 0px 1px 0px; " data-l1key="configuration" data-l2key="carrier">
+									<div class="pt-carrier">
+										<div class="pt-carrier__fields">
+											<div style="position: relative;">
+												<i class="fas fa-search" style="position: absolute; left: 10px; top: 10px; pointer-events: none; z-index:5;"></i>
+												<input type="text" id="searchCarrier" class="form-control" style="padding-left: 35px !important;" placeholder="{{Rechercher un transporteur (2 caractères minimum)}}">
+											</div>
+											<select id="sel_carrier" class="eqLogicAttr form-control" data-l1key="configuration" data-l2key="carrier">
 											<option value="">{{Aucun}}</option>
 											<?php
 												$json = file_get_contents('plugins/parcelTracking/data/apicarrier.all.json');
 												$carriers = json_decode($json, true);
+												$carriersWithParameters = parcelTracking::getCarriersWithParameters();
 
 												foreach($carriers as $carrier) {
-													echo '<option value="'.$carrier['key'].'">'.$carrier['_name'].' ('.$carrier['_country_iso'].')'.'</option>';
+													$attr = isset($carriersWithParameters[$carrier['key']]) ? ' data-parameters="1"' : '';
+													if ( isset($carriersWithParameters[$carrier['key']]) && in_array('postal_code', $carriersWithParameters[$carrier['key']]) ) { $attr .= ' data-postal-code="1"'; }
+													echo '<option value="'.$carrier['key'].'"'.$attr.'>'.$carrier['_name'].' ('.$carrier['_country_iso'].')'.'</option>';
 												}
 											?>
-										</select>
-										<span class="input-group-btn">
-											<a class="btn btn-warning cmdAction" id="bt_updateCarrier" style="z-index:5; height:64px;" title="{{Mettre à jour le transporteur<br/>ATTENTION ! Un premier enregistrement doit obligatoirement déjà avoir été effectué et réussi !}}"><i class="fa fa-pencil-alt" style="padding-top: 18px;"></i></a>
-										</span>
+											</select>
+										</div>
+										<a class="btn btn-warning cmdAction" id="bt_updateCarrier" title="{{Mettre à jour le transporteur<br/>ATTENTION ! Un premier enregistrement doit obligatoirement déjà avoir été effectué et réussi !}}"><i class="fa fa-pencil-alt"></i></a>
 									</div>
+									<div id="div_carrierWarning" class="alert alert-warning" style="display: none; margin: 2px 0px 0px 0px;">
+										<i class="fas fa-exclamation-triangle"></i> {{Ce transporteur demande un paramètre additionnel (code postal, date d'expédition...) que le plugin ne peut pas transmettre à 17Track : le suivi risque de ne pas aboutir}}<span id="span_carrierWarningShip24">. {{Renseignez une clé API Ship24 dans la configuration du plugin pour le suivre avec son code postal}}</span>
+									</div>
+								</div>
+							</div>
+
+							<div id="div_postalCode" class="form-group" style="display: none;">
+								<label class="col-sm-4 control-label">{{Code postal}}
+									<sup><i class="fas fa-question-circle tooltips" title="{{Code postal du destinataire demandé par ce transporteur : le colis est suivi via Ship24}}"></i></sup>
+								</label>
+								<div class="col-sm-6">
+									<input type="text" class="eqLogicAttr form-control" data-l1key="configuration" data-l2key="postalCode" placeholder="{{Code postal du destinataire}}">
+								</div>
+							</div>
+
+							<div id="parcel" class="form-group">
+								<label class="col-sm-4 control-label">{{Suivi}}
+									<sup><i class="fas fa-question-circle tooltips" title="{{Source de suivi utilisée au prochain enregistrement}}"></i></sup>
+								</label>
+								<div class="col-sm-6 pt-field">
+									<input type="text" class="form-control pt-field__spacer" tabindex="-1" aria-hidden="true" disabled>
+									<div id="div_trackingSource" class="alert alert-info pt-field__content"></div>
+								</div>
+							</div>
+
+							<div id="div_currentSource" class="form-group" style="display: none;">
+								<label class="col-sm-4 control-label">{{Source actuelle}}</label>
+								<div class="col-sm-6 pt-field">
+									<input type="text" class="form-control pt-field__spacer" tabindex="-1" aria-hidden="true" disabled>
+									<div class="pt-field__content"><span id="span_currentSource" class="label label-info" style="font-size: 12px;"></span></div>
 								</div>
 							</div>
 
@@ -288,18 +323,27 @@ $eqLogics = eqLogic::byType($plugin->getId());
 
 </div><!-- /.row row-overflow -->
 
-<script>
-	document.getElementById('searchCarrier').addEventListener('keyup', function() {
-		const search = this.value.toLowerCase();
-		const options = document.querySelectorAll('#sel_carrier option');
-		options.forEach(opt => {
-			const text = opt.textContent.toLowerCase();
-			opt.style.display = text.includes(search) ? '' : 'none';
-		});
-	});
-</script>
+<style>
+	/* Onglet équipement : 2px entre les champs
+	*  Le thème ajoute 1px au-dessus de certains champs (liste « Objet parent », bandeau Suivi) : supprimé pour un écart identique partout */
+	#eqlogictab .form-group { margin-bottom: 2px; }
+	#eqlogictab .form-group .form-control { margin-top: 0px !important; margin-bottom: 0px !important; }
 
-<!-- Inclusion du fichier javascript du plugin (dossier, nom_du_fichier, extension_du_fichier, id_du_plugin) -->
+	/* Transporteur : recherche et liste empilées, bouton de mise à jour sur toute la hauteur */
+	#eqlogictab .pt-carrier { display: flex; gap: 2px; }
+	#eqlogictab .pt-carrier__fields { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+	#eqlogictab .pt-carrier__fields .form-control { margin: 0px !important; }
+	#eqlogictab .pt-carrier > .btn { display: flex; flex: none; align-items: center; justify-content: center; height: auto; }
+
+	/* Suivi et Source actuelle : au moins la hauteur d'un champ standard (champ invisible de largeur nulle), contenu centré */
+	#eqlogictab .pt-field { display: flex; align-items: stretch; }
+	#eqlogictab .pt-field__spacer { flex: none; width: 0px !important; min-width: 0px; margin: 0px !important; padding: 0px !important; border: 0px !important; visibility: hidden; }
+	#eqlogictab .pt-field__content { display: flex; flex: 1; align-items: center; min-width: 0; }
+	#eqlogictab #div_trackingSource { margin: 0px !important; padding: 4px 10px; line-height: 18px; border: 0px; }
+</style>
+
+<!-- Inclusion des fichiers javascript du plugin (dossier, nom_du_fichier, extension_du_fichier, id_du_plugin) -->
+<?php include_file('desktop', 'parcelTracking_carrierSearch', 'js', 'parcelTracking'); ?>
 <?php include_file('desktop', 'parcelTracking', 'js', 'parcelTracking'); ?>
 <!-- Inclusion du fichier javascript du core - NE PAS MODIFIER NI SUPPRIMER -->
 <?php include_file('core', 'plugin.template', 'js'); ?>

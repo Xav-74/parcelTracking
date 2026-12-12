@@ -2,6 +2,18 @@
 
 /*
 * A PHP Client for 17Track user account API
+*
+* Format commun des colis renvoyé par formatParcel() (identique pour toutes les sources de suivi) :
+*  [
+*    'source'      => source de suivi : 17track, ship24...
+*    'status'      => NotFound, InfoReceived, InTransit, OutForDelivery, Expired, AvailableForPickup, DeliveryFailure, Delivered, Exception, Unknown ('' si non fourni)
+*    'carrier'     => clé du transporteur dans la liste 17Track (0 si non fourni : transporteur choisi dans l'équipement)
+*    'origin'      => code pays ISO ('' si non fourni)
+*    'destination' => code pays ISO ('' si non fourni)
+*    'events'      => [ [ 'datetime' => 'Y-m-d\TH:i:sP' au fuseau demandé ('' si non fourni), 'hasTime' => bool,
+*                         'location' => string, 'description' => string ], ... ] du plus récent au plus ancien
+*    'fullHistory' => true si events contient tout l'historique, false si seulement le dernier évènement
+*  ]
 */
 
 
@@ -22,6 +34,9 @@ class parcelTracking_UserAPI {
 		. "LHZew6+XtYB8E2+PXc/R7TtLPcMDsPvARrAJMhu5b+yfwJM1zOFChAz3U1w0Zkj1y\n"
 		. "VJQaa/aktmfd0KyFkU2M0xNpPIIcQkywUGCMZEmJkEIyyV/I+H/NvQ+qqU5llwIDAQAB\n"
 		. "-----END PUBLIC KEY-----";
+
+	/* @var array Correspondance identifiant pays 17Track -> code pays ISO (apicarrier.all.json) */
+	private static $_countries = null;
 
 	/* @var string email */
 	private $email = null;
@@ -298,6 +313,97 @@ class parcelTracking_UserAPI {
 	public function getAccountId() {
 
 		return $this->accountId;
+	}
+
+
+	/* Colis de GetTrackInfoList au format commun (le compte ne fournit que le dernier évènement) */
+	public static function formatParcel($parcelData, $timezone) {
+
+		$carrier = !empty($parcelData['FSecondCarrier']) ? $parcelData['FSecondCarrier'] : ( isset($parcelData['FFirstCarrier']) ? $parcelData['FFirstCarrier'] : 0 );
+
+		$events = [];
+		$event = self::_formatLastEvent($parcelData, $timezone);
+		if ( $event !== null ) { $events[] = $event; }
+
+		return [
+			'source' => '17track',
+			'status' => isset($parcelData['FPackageState']) ? self::mapStatus($parcelData['FPackageState']) : '',
+			'carrier' => (int)$carrier,
+			'origin' => self::getCountryIso(isset($parcelData['FFirstCountry']) ? $parcelData['FFirstCountry'] : 0),
+			'destination' => self::getCountryIso(isset($parcelData['FSecondCountry']) ? $parcelData['FSecondCountry'] : 0),
+			'events' => $events,
+			'fullHistory' => false
+		];
+	}
+
+
+	/* Correspondance FPackageState -> statuts attendus par les widgets */
+	public static function mapStatus($state) {
+
+		switch ( (int)$state ) {
+			case 0:  return 'NotFound';
+			case 10: return 'InTransit';
+			case 20: return 'Expired';
+			case 30: return 'AvailableForPickup';
+			case 35: return 'DeliveryFailure';
+			case 40: return 'Delivered';
+			case 50: return 'Exception';
+			default: return 'Unknown';
+		}
+	}
+
+
+	/* Code pays ISO d'un identifiant pays 17Track ('' si inconnu) */
+	public static function getCountryIso($countryId) {
+
+		if ( self::$_countries === null ) {
+			self::$_countries = [];
+			$content = @file_get_contents(__DIR__ . '/../data/apicarrier.all.json');
+			$data = ( $content !== false ) ? json_decode($content, true) : null;
+			if ( !is_array($data) ) {
+				log::add('parcelTracking', 'debug', '| Result getCountryIso() - Unable to read apicarrier.all.json');
+				return '';
+			}
+			foreach ($data as $carrier) {
+				if ( !empty($carrier['_country']) && !empty($carrier['_country_iso']) ) { self::$_countries[$carrier['_country']] = $carrier['_country_iso']; }
+			}
+		}
+		return ( !empty($countryId) && isset(self::$_countries[$countryId]) ) ? self::$_countries[$countryId] : '';
+	}
+
+
+	/* Dernier évènement (FLastEvent) : horodatage complet avec décalage (dd) en priorité, sinon heure locale sans fuseau (a) */
+	private static function _formatLastEvent($parcelData, $timezone) {
+
+		if ( !isset($parcelData['FLastEvent']) || empty($parcelData['FLastEvent']) ) { return null; }
+
+		$event = json_decode($parcelData['FLastEvent'], true);
+		if ( !is_array($event) ) { return null; }
+
+		$datetime = '';
+		if ( isset($event['dd']['d']) && !empty($event['dd']['d']) ) {
+			$date = $event['dd']['d'];
+			if ( isset($event['dd']['t']) && !empty($event['dd']['t']) ) { $date .= 'T'.$event['dd']['t']; }
+			if ( isset($event['dd']['tz']) && !empty($event['dd']['tz']) ) { $date .= $event['dd']['tz']; }
+			$datetime = self::_formatDate($date, 'UTC', $timezone);
+		}
+		else if ( isset($event['a']) && !empty($event['a']) ) { $datetime = self::_formatDate($event['a'], $timezone, $timezone); }
+
+		return [
+			'datetime' => $datetime,
+			'hasTime' => true,
+			'location' => trim( (isset($event['c']) ? $event['c'] : '').' '.(isset($event['d']) ? $event['d'] : '') ),
+			'description' => isset($event['z']) ? $event['z'] : ''
+		];
+	}
+
+
+	/* Date au fuseau demandé ($sourceTimezone s'applique si la date ne contient pas de décalage) */
+	private static function _formatDate($date, $sourceTimezone, $timezone) {
+
+		$datetime = new DateTime($date, new DateTimeZone($sourceTimezone));
+		$datetime->setTimezone(new DateTimeZone($timezone));
+		return $datetime->format('Y-m-d\TH:i:sP');
 	}
 	
 }

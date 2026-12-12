@@ -21,6 +21,9 @@ require_once __DIR__  . '/../../../../core/php/core.inc.php';
 if (!class_exists('parcelTracking_UserAPI')) {
     require_once __DIR__ . '/../../3rdparty/parcelTracking_UserAPI.php';
 }
+if (!class_exists('parcelTracking_Ship24API')) {
+    require_once __DIR__ . '/../../3rdparty/parcelTracking_Ship24API.php';
+}
 
 
 class parcelTracking extends eqLogic {
@@ -30,11 +33,11 @@ class parcelTracking extends eqLogic {
     public static $_widgetPossibility = array('custom' => true);
   
     /* Permet de crypter/décrypter automatiquement des champs de configuration du plugin*/
-    public static $_encryptConfigKey = array('password', 'session');
+    public static $_encryptConfigKey = array('password', 'session', 'ship24ApiKey');
     
     private static $_parcelsData = null;
     private static $_carriers = null;
-    private static $_countries = null;
+    private static $_carrierCountries = null;
 
 
     /*     * ***********************Methode static*************************** */
@@ -71,11 +74,14 @@ class parcelTracking extends eqLogic {
         }
         log::add('parcelTracking', 'debug', '└─End of archive and remove parcels');
 
-        // Refresh carriers list
+        // Refresh carriers lists (17Track, then Ship24 and mapping)
         self::refreshCarriersList();
 
         // Refresh 17Track account counter
         self::refreshQuota();
+
+        // Refresh Ship24 counter
+        self::refreshShip24Quota();
     }
  
     public static function getConfigForCommunity() {
@@ -87,6 +93,8 @@ class parcelTracking extends eqLogic {
         else { $CommunityInfo = $CommunityInfo . 'Password missing' . "\n"; }
         if ( !empty(config::byKey('session', 'parcelTracking')) ) { $CommunityInfo = $CommunityInfo . 'Session stored' . "\n"; }
         else { $CommunityInfo = $CommunityInfo . 'No session stored' . "\n"; }
+        if ( !empty(config::byKey('ship24ApiKey', 'parcelTracking')) ) { $CommunityInfo = $CommunityInfo . 'Ship24 API key present (quota : ' . config::byKey('ship24Quota', 'parcelTracking') . ')' . "\n"; }
+        else { $CommunityInfo = $CommunityInfo . 'No Ship24 API key' . "\n"; }
         $CommunityInfo = $CommunityInfo . 'Default object : ' . config::byKey('defaultObject', 'parcelTracking') . "\n";
         $CommunityInfo = $CommunityInfo . 'Days : ' . config::byKey('nbDays', 'parcelTracking') . "\n";
         $CommunityInfo = $CommunityInfo . 'Notifications cmdId : ' . config::byKey('cmdNotifications', 'parcelTracking') . "\n";
@@ -181,7 +189,8 @@ class parcelTracking extends eqLogic {
                     'lastDate' => $hasState ? $lastState['states'][0]['date'] : '',
                     'lastTime'=> $hasState ? $lastState['states'][0]['time'] : '',
                     'lastLocation' => $hasState ? $lastState['states'][0]['location'] : '',
-                    'lastState' => $hasState ? $lastState['states'][0]['status'] : ''
+                    'lastState' => $hasState ? $lastState['states'][0]['status'] : '',
+                    'source' => $parcelTracking->getParcelCmdValue('source')
                 ];
             }
         }
@@ -312,52 +321,12 @@ class parcelTracking extends eqLogic {
         return $parcelData['FTrackInfoId'];
     }
 
-    /* Correspondance FPackageState -> statuts attendus par les widgets */
-    public static function mapStatus($state) {
-
-        switch ( (int)$state ) {
-            case 0:  return 'NotFound';
-            case 10: return 'InTransit';
-            case 20: return 'Expired';
-            case 30: return 'AvailableForPickup';
-            case 35: return 'DeliveryFailure';
-            case 40: return 'Delivered';
-            case 50: return 'Exception';
-            default: return 'Unknown';
-        }
-    }
-
-    /* Décode le dernier évènement d'un colis */ 
-    private static function parseLastEvent($parcelData) {
-
-        if ( !isset($parcelData['FLastEvent']) || empty($parcelData['FLastEvent']) ) { return null; }
-
-        $event = json_decode($parcelData['FLastEvent'], true);
-        if ( !is_array($event) ) { return null; }
-
-        $datetime = '';
-        if ( isset($event['dd']['d']) && !empty($event['dd']['d']) ) {
-            $datetime = $event['dd']['d'];
-            if ( isset($event['dd']['t']) && !empty($event['dd']['t']) ) { $datetime .= 'T'.$event['dd']['t']; }
-            if ( isset($event['dd']['tz']) && !empty($event['dd']['tz']) ) { $datetime .= $event['dd']['tz']; }
-        }
-
-        $location = trim( (isset($event['c']) ? $event['c'] : '').' '.(isset($event['d']) ? $event['d'] : '') );
-
-        return [
-            'time' => isset($event['a']) ? $event['a'] : '',
-            'datetime' => $datetime,
-            'location' => $location,
-            'description' => isset($event['z']) ? $event['z'] : ''
-        ];
-    }
-
     /* Charge apicarrier.all.json */
     private static function loadCarriers() {
 
         if ( self::$_carriers !== null ) { return; }
         self::$_carriers = [];
-        self::$_countries = [];
+        self::$_carrierCountries = [];
 
         $content = @file_get_contents(__DIR__ . '/../../data/apicarrier.all.json');
         $data = ( $content !== false ) ? json_decode($content, true) : null;
@@ -367,7 +336,7 @@ class parcelTracking extends eqLogic {
         }
         foreach ($data as $carrier) {
             if ( isset($carrier['key']) && isset($carrier['_name']) ) { self::$_carriers[$carrier['key']] = $carrier['_name']; }
-            if ( !empty($carrier['_country']) && !empty($carrier['_country_iso']) ) { self::$_countries[$carrier['_country']] = $carrier['_country_iso']; }
+            if ( isset($carrier['key']) && !empty($carrier['_country_iso']) ) { self::$_carrierCountries[$carrier['key']] = $carrier['_country_iso']; }
         }
     }
 
@@ -377,12 +346,304 @@ class parcelTracking extends eqLogic {
         return ( !empty($key) && isset(self::$_carriers[$key]) ) ? self::$_carriers[$key] : __('Indisponible', __FILE__);
     }
 
-    public static function getCountryIso($countryId) {
+    /* Pays d'un transporteur ('' si inconnu) */
+    public static function getCarrierCountry($key) {
 
         self::loadCarriers();
-        return ( !empty($countryId) && isset(self::$_countries[$countryId]) ) ? self::$_countries[$countryId] : __('Indisponible', __FILE__);
+        return ( !empty($key) && isset(self::$_carrierCountries[$key]) ) ? self::$_carrierCountries[$key] : '';
     }
 
+    /* Charge additional_parameters.json : transporteurs demandant un paramètre additionnel non transmissible via le compte 17Track
+    *  [ clé du transporteur => [ paramètres attendus (postal_code, phone_number_last_4, ship_date...) ] ] */
+    public static function getCarriersWithParameters() {
+
+        $carriers = [];
+        $content = @file_get_contents(__DIR__ . '/../../data/additional_parameters.json');
+        $data = ( $content !== false ) ? json_decode($content, true) : null;
+        if ( !is_array($data) ) {
+            log::add('parcelTracking', 'debug', '| Result getCarriersWithParameters() - Unable to read additional_parameters.json');
+            return $carriers;
+        }
+        foreach ($data as $carrier) {
+            if ( !isset($carrier['key']) || empty($carrier['parameters']) || !is_array($carrier['parameters']) ) { continue; }
+            $carriers[$carrier['key']] = [];
+            foreach ($carrier['parameters'] as $parameter) {
+                if ( isset($parameter['paramKey']) ) { $carriers[$carrier['key']][] = $parameter['paramKey']; }
+            }
+        }
+        return $carriers;
+    }
+
+
+    /*     * ***************************Ship24****************************** */
+
+    /* Client Ship24 (null si aucune clé API n'est renseignée) */
+    private static function getShip24API() {
+
+        $apiKey = config::byKey('ship24ApiKey', 'parcelTracking');
+        if ( empty($apiKey) ) { return null; }
+        return new parcelTracking_Ship24API($apiKey);
+    }
+
+    /* Colis suivi via Ship24 : transporteur demandant un code postal (seul paramètre accepté par Ship24), clé API Ship24 et code postal renseignés
+    *  Les transporteurs demandant un autre paramètre (téléphone, date d'expédition...) restent suivis via 17Track */
+    public static function useShip24($eqLogic) {
+
+        if ( empty(config::byKey('ship24ApiKey', 'parcelTracking')) ) { return false; }
+        if ( trim($eqLogic->getConfiguration('postalCode')) == '' ) { return false; }
+        $carriersWithParameters = self::getCarriersWithParameters();
+        $carrier = $eqLogic->getConfiguration('carrier');
+        return ( isset($carriersWithParameters[$carrier]) && in_array('postal_code', $carriersWithParameters[$carrier]) );
+    }
+
+    /* Quota de l'offre Ship24 (null si indisponible) */
+    private static function parseShip24Quota($result) {
+
+        $response = json_decode($result->body, true);
+        if ( !isset($response['data']['quotas'][0]['quota']['limit']) ) { return null; }
+        return [
+            'used' => isset($response['data']['quotas'][0]['quota']['used']) ? (int)$response['data']['quotas'][0]['quota']['used'] : 0,
+            'limit' => (int)$response['data']['quotas'][0]['quota']['limit']
+        ];
+    }
+
+    /* Teste la clé API Ship24 et récupère le quota de l'offre */
+    public static function testShip24($apiKey)
+    {
+        log::add('parcelTracking', 'debug', '┌─Command execution : testShip24');
+        $myShip24 = new parcelTracking_Ship24API($apiKey);
+        $result = $myShip24->getQuota();
+        $quota = self::parseShip24Quota($result);
+        if ( $quota === null ) {
+            log::add('parcelTracking', 'debug', '└─End of testShip24 : invalid API key or no active Tracking API plan ['.$result->httpCode.']');
+            return [ 'success' => false ];
+        }
+        config::save('ship24Quota', $quota['used'].' / '.$quota['limit'], 'parcelTracking');
+        log::add('parcelTracking', 'debug', '└─End of testShip24 : ['.$result->httpCode.']');
+        self::refreshShip24Couriers($apiKey);
+        return [ 'success' => true, 'used' => $quota['used'], 'limit' => $quota['limit'] ];
+    }
+
+    /* Met à jour le compteur "colis utilisés / quota" de l'offre Ship24 (paramètre ship24Quota) */
+    public static function refreshShip24Quota()
+    {
+        $myShip24 = self::getShip24API();
+        if ( $myShip24 === null ) { return; }
+
+        log::add('parcelTracking', 'debug', '┌─Command execution : refreshShip24Quota');
+        try {
+            $quota = self::parseShip24Quota($myShip24->getQuota());
+            if ( $quota !== null ) {
+                config::save('ship24Quota', $quota['used'].' / '.$quota['limit'], 'parcelTracking');
+                log::add('parcelTracking', 'debug', '| Quota : '.$quota['used'].' / '.$quota['limit']);
+                log::add('parcelTracking', 'debug', '└─End of refreshShip24Quota');
+            }
+            else { log::add('parcelTracking', 'debug', '└─End of refreshShip24Quota : counter unavailable'); }
+        } catch (Exception $e) {
+            log::add('parcelTracking', 'debug', '└─Unable to refresh the Ship24 counter : '.$e->getMessage());
+        }
+    }
+
+    /* Sauvegarde de la configuration : chargement des listes de transporteurs si un des fichiers manque
+    *  Déclenché par la clé Ship24, enregistrée après les paramètres 17Track (les fichiers Ship24 ne sont attendus qu'avec une clé) */
+    public static function postConfig_ship24ApiKey($value)
+    {
+        $files = [ 'apicarrier.all.json', 'additional_parameters.json' ];
+        if ( config::byKey('ship24ApiKey', 'parcelTracking') != '' ) {
+            $files[] = 'ship24_couriers.json';
+            $files[] = 'ship24_mapping.json';
+        }
+        foreach ($files as $file) {
+            if ( !file_exists(__DIR__ . '/../../data/' . $file) ) {
+                log::add('parcelTracking', 'debug', 'Plugin configuration saved : '.$file.' missing, carriers lists download');
+                self::refreshCarriersList();
+                return;
+            }
+        }
+    }
+
+    /* Nombre de transporteurs Ship24, de correspondances et date de mise à jour (null si la liste n'a jamais été chargée) */
+    public static function getShip24CouriersInfo()
+    {
+        $file = __DIR__ . '/../../data/ship24_couriers.json';
+        if ( !is_readable($file) ) { return null; }
+        $couriers = json_decode(file_get_contents($file), true);
+        $mapping = @json_decode(@file_get_contents(__DIR__ . '/../../data/ship24_mapping.json'), true);
+        return [
+            'count' => is_array($couriers) ? count($couriers) : 0,
+            'mapped' => is_array($mapping) ? count($mapping) : 0,
+            'timestamp' => date('d-m-Y H:i', filemtime($file))
+        ];
+    }
+
+    /* Télécharge la liste des transporteurs Ship24 (data/ship24_couriers.json) et calcule les correspondances avec 17Track (data/ship24_mapping.json)
+    *  $apiKey : clé à utiliser (bouton de la configuration avant sauvegarde), sinon clé enregistrée */
+    public static function refreshShip24Couriers($apiKey = '')
+    {
+        $myShip24 = ( $apiKey != '' ) ? new parcelTracking_Ship24API($apiKey) : self::getShip24API();
+        if ( $myShip24 === null ) { return [ 'success' => false ]; }
+
+        log::add('parcelTracking', 'debug', '┌─Command execution : refreshShip24Couriers');
+        try {
+            $result = $myShip24->getCouriers();
+            $response = json_decode($result->body, true);
+            if ( !isset($response['data']['couriers']) || !is_array($response['data']['couriers']) || count($response['data']['couriers']) == 0 ) {
+                log::add('parcelTracking', 'debug', '└─End of refreshShip24Couriers : couriers list unavailable ['.$result->httpCode.']');
+                return [ 'success' => false ];
+            }
+
+            $couriers = [];
+            foreach ($response['data']['couriers'] as $courier) {
+                if ( empty($courier['courierCode']) || !empty($courier['isDeprecated']) ) { continue; }
+                $couriers[] = [
+                    'courierCode' => $courier['courierCode'],
+                    'courierName' => isset($courier['courierName']) ? $courier['courierName'] : '',
+                    'website' => isset($courier['website']) ? $courier['website'] : '',
+                    'countryCode' => isset($courier['countryCode']) ? $courier['countryCode'] : ''
+                ];
+            }
+            if ( file_put_contents(__DIR__ . '/../../data/ship24_couriers.json', json_encode($couriers, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) === false ) {
+                log::add('parcelTracking', 'debug', '| Result refreshShip24Couriers() - Unable to write ship24_couriers.json');
+            }
+            log::add('parcelTracking', 'debug', '| Ship24 couriers : '.count($couriers));
+
+            self::buildShip24Mapping($couriers);
+            log::add('parcelTracking', 'debug', '└─End of refreshShip24Couriers');
+            $info = self::getShip24CouriersInfo();
+            return ( $info !== null ) ? array_merge([ 'success' => true ], $info) : [ 'success' => false ];
+        } catch (Exception $e) {
+            log::add('parcelTracking', 'debug', '└─Unable to refresh the Ship24 couriers list : '.$e->getMessage());
+            return [ 'success' => false ];
+        }
+    }
+
+    /* Correspondances transporteurs 17Track à paramètre additionnel -> courierCode Ship24 */
+    private static function buildShip24Mapping($couriers)
+    {
+        $content = @file_get_contents(__DIR__ . '/../../data/apicarrier.all.json');
+        $carriers = ( $content !== false ) ? json_decode($content, true) : null;
+        if ( !is_array($carriers) ) {
+            log::add('parcelTracking', 'debug', '| Result buildShip24Mapping() - Unable to read apicarrier.all.json');
+            return;
+        }
+
+        $carriersWithParameters = self::getCarriersWithParameters();
+        $mapping = [];
+        $counters = [ 'domain' => 0, 'brand' => 0, 'name' => 0, 'none' => 0 ];
+        foreach ($carriers as $carrier) {
+            if ( !isset($carrier['key']) || !isset($carriersWithParameters[$carrier['key']]) ) { continue; }
+            $match = parcelTracking_Ship24API::matchCourier(
+                isset($carrier['_name']) ? $carrier['_name'] : '',
+                isset($carrier['_url']) ? $carrier['_url'] : '',
+                isset($carrier['_country_iso']) ? $carrier['_country_iso'] : '',
+                $couriers
+            );
+            if ( $match === null ) {
+                $counters['none']++;
+                continue;
+            }
+            $mapping[$carrier['key']] = $match;
+            $counters[$match['method']]++;
+        }
+
+        if ( file_put_contents(__DIR__ . '/../../data/ship24_mapping.json', json_encode($mapping, JSON_UNESCAPED_SLASHES)) === false ) {
+            log::add('parcelTracking', 'debug', '| Result buildShip24Mapping() - Unable to write ship24_mapping.json');
+            return;
+        }
+        log::add('parcelTracking', 'debug', '| Ship24 mapping : '.count($mapping).' carriers (domain '.$counters['domain'].', brand '.$counters['brand'].', name '.$counters['name'].') - '.$counters['none'].' left to Ship24 auto-detection');
+    }
+
+    /* courierCode Ship24 d'un transporteur 17Track : correspondance manuelle, puis automatique, sinon détection par Ship24 */
+    private static function getShip24CourierCode($carrierKey)
+    {
+        $courierCode = parcelTracking_Ship24API::getCourierCode($carrierKey);
+        if ( $courierCode != '' ) { return [ 'code' => $courierCode, 'method' => 'manual' ]; }
+
+        $content = @file_get_contents(__DIR__ . '/../../data/ship24_mapping.json');
+        $mapping = ( $content !== false ) ? json_decode($content, true) : null;
+        if ( is_array($mapping) && isset($mapping[$carrierKey]['code']) ) { return $mapping[$carrierKey]; }
+
+        return [ 'code' => '', 'method' => 'auto-detection' ];
+    }
+
+    /* Création du suivi Ship24 avec le code postal (consomme 1 colis du quota, sauf si le même suivi existe déjà) */
+    public static function registerShip24Parcel($eqLogic)
+    {
+        log::add('parcelTracking', 'debug', '┌─Command execution : registerShip24Parcel');
+
+        $trackingId = strtoupper(trim($eqLogic->getConfiguration('trackingId')));
+        $carrier = $eqLogic->getConfiguration('carrier');
+        $courier = self::getShip24CourierCode($carrier);
+        $courierCode = $courier['code'];
+        $countryCode = self::getCarrierCountry($carrier);
+        log::add('parcelTracking', 'debug', '| Parcel trackingId : '.$trackingId.' - courier : '.( $courierCode != '' ? $courierCode.' ('.$courier['method'].')' : 'auto-detection' ).' - destination country : '.( $countryCode != '' ? $countryCode : 'none' ));
+
+        $myShip24 = self::getShip24API();
+        if ( $myShip24 === null ) {
+            log::add('parcelTracking', 'debug', '└─End of Ship24 parcel registration : Ship24 API key missing');
+            return [ 'Code' => 'ship24_api_key_missing' ];
+        }
+
+        $result = $myShip24->trackParcel($trackingId, $courierCode, trim($eqLogic->getConfiguration('postalCode')), $countryCode);
+        $response = json_decode($result->body, true);
+        $tracking = isset($response['data']['trackings'][0]) ? $response['data']['trackings'][0] : null;
+
+        if ( $tracking === null || empty($tracking['tracker']['trackerId']) ) {
+            $code = isset($response['errors'][0]['code']) ? $response['errors'][0]['code'] : $result->httpCode;
+            if ( $code == 'quota_limit_reached' ) { log::add('parcelTracking', 'debug', '| Ship24 quota reached : parcel '.$trackingId.' not registered on Ship24'); }
+            log::add('parcelTracking', 'debug', '└─End of Ship24 parcel registration : failed ('.$code.')');
+            return [ 'Code' => $code ];
+        }
+
+        // Colis auparavant enregistré sur 17Track : archivé pour libérer une place du compte
+        $trackInfoId = $eqLogic->getConfiguration('trackInfoId');
+        if ( $eqLogic->getConfiguration('source') != 'ship24' && $trackInfoId != '' ) {
+            try {
+                $myAccount = self::getUserAPI();
+                $myAccount->archiveTrackingId($trackInfoId);
+                self::saveSession($myAccount);
+                log::add('parcelTracking', 'debug', '| Parcel archived on 17Track : now tracked via Ship24');
+            } catch (Exception $e) {
+                log::add('parcelTracking', 'debug', '| Unable to archive the parcel on 17Track : '.$e->getMessage());
+            }
+            $eqLogic->setConfiguration('trackInfoId', '');
+        }
+
+        $eqLogic->setConfiguration('source', 'ship24');
+        $eqLogic->setConfiguration('trackerId', $tracking['tracker']['trackerId']);
+        $eqLogic->setConfiguration('archived', 0);
+        $eqLogic->save(true);
+        $eqLogic->updateCmds(parcelTracking_Ship24API::formatParcel($tracking, config::byKey('timezone')));
+
+        log::add('parcelTracking', 'debug', '└─End of Ship24 parcel registration : ['.$result->httpCode.']');
+        self::refreshShip24Quota();
+        return [ 'Code' => 0, 'Source' => 'ship24' ];
+    }
+
+    /* Arrêt du suivi Ship24 (colis archivé ou supprimé) */
+    private static function unsubscribeShip24Parcel($eqLogic) {
+
+        $trackerId = $eqLogic->getConfiguration('trackerId');
+        $myShip24 = self::getShip24API();
+        if ( $trackerId == '' || $myShip24 === null ) { return false; }
+        try {
+            $result = $myShip24->unsubscribeParcel($trackerId);
+            return ( $result->httpCode == 200 );
+        } catch (Exception $e) {
+            log::add('parcelTracking', 'debug', '| Unable to stop the Ship24 tracking : '.$e->getMessage());
+            return false;
+        }
+    }
+
+    /* Colis repassé sur 17Track : arrêt du suivi Ship24 */
+    private static function releaseShip24Parcel($eqLogic) {
+
+        log::add('parcelTracking', 'debug', '| Parcel previously tracked via Ship24 : Ship24 tracking stopped');
+        self::unsubscribeShip24Parcel($eqLogic);
+        $eqLogic->setConfiguration('source', '');
+        $eqLogic->setConfiguration('trackerId', '');
+        $eqLogic->save(true);
+    }
 
     /*     * *********************Méthodes d'instance************************* */
 
@@ -428,6 +689,7 @@ class parcelTracking extends eqLogic {
             $this->createCmd('lastEvent', __('Dernier évènement', __FILE__), 6, 'info', 'string');
             $this->createCmd('lastState', __('Dernier état', __FILE__), 7, 'info', 'string');
             $this->createCmd('deliveryDate', __('Date de livraison', __FILE__), 8, 'info', 'string');
+            $this->createCmd('source', __('Source de suivi', __FILE__), 10, 'info', 'string');
 
             $this->createCmd('refresh', __('Rafraichir', __FILE__), 9, 'action', 'other');
         }
@@ -442,6 +704,12 @@ class parcelTracking extends eqLogic {
         log::add('parcelTracking', 'debug', '┌─Command execution : removeParcel ('.$this->getName().')');
         if ( $this->getConfiguration('archived') == 1 ) {
             log::add('parcelTracking', 'debug', '└─End of parcel removal : already archived on 17Track');
+            return;
+        }
+
+        if ( $this->getConfiguration('source') == 'ship24' ) {
+            self::unsubscribeShip24Parcel($this);
+            log::add('parcelTracking', 'debug', '└─End of parcel removal : Ship24 tracking stopped');
             return;
         }
 
@@ -485,6 +753,7 @@ class parcelTracking extends eqLogic {
 		$version = jeedom::versionAlias($_version);
 		$replace['#version#'] = $_version;
 		$replace['#trackingId'.$this->getId().'#'] = $this->getConfiguration('trackingId');
+		$replace['#ship24Enabled#'] = ( config::byKey('ship24ApiKey', 'parcelTracking') != '' ) ? 1 : 0;
         
 		// Traitement des commandes infos
 		foreach ($this->getCmd('info') as $cmd) {
@@ -582,6 +851,20 @@ class parcelTracking extends eqLogic {
         $trackingId = strtoupper(trim($trackingId));
         log::add('parcelTracking', 'debug', '| Parcel trackingId : '.$trackingId);
 
+        // Transporteur à paramètre additionnel avec code postal et clé API Ship24 : suivi via Ship24
+        $fallback = '';
+        if ( is_object($eqLogic) && self::useShip24($eqLogic) ) {
+            log::add('parcelTracking', 'debug', '└─Parcel with additional parameter : tracked via Ship24');
+            $register = self::registerShip24Parcel($eqLogic);
+            if ( $register['Code'] !== 'quota_limit_reached' || $eqLogic->getConfiguration('source') == 'ship24' ) { return $register; }
+
+            // Quota Ship24 atteint : suivi via 17Track, sans code postal
+            $fallback = 'quota_limit_reached';
+            log::add('parcelTracking', 'warning', 'Ship24 quota reached : parcel '.$trackingId.' tracked via 17Track without postal code');
+            log::add('parcelTracking', 'debug', '┌─Command execution : registerParcel (17Track fallback)');
+        }
+        if ( is_object($eqLogic) && $eqLogic->getConfiguration('source') == 'ship24' ) { self::releaseShip24Parcel($eqLogic); }
+
         $myAccount = self::getUserAPI();
         $register = $myAccount->addTrackingId($trackingId);
         self::saveSession($myAccount);
@@ -604,7 +887,7 @@ class parcelTracking extends eqLogic {
                 }
                 self::saveSession($myAccount);
 
-                $eqLogic->updateCmds($parcelData);
+                $eqLogic->updateCmds(parcelTracking_UserAPI::formatParcel($parcelData, config::byKey('timezone')));
             }
             else { log::add('parcelTracking', 'debug', '| Parcel not yet visible in the account : trackInfoId will be stored on next refresh'); }
         }
@@ -612,7 +895,7 @@ class parcelTracking extends eqLogic {
         log::add('parcelTracking', 'debug', '└─End of parcel registration : ['.$register->httpCode.']');
 
         // Colis présent dans le compte : enregistrement réussi, même si AddTrackNo l'a refusé car déjà présent
-        if ( isset($parcelData['FTrackInfoId']) ) { return [ 'Code' => 0 ]; }
+        if ( isset($parcelData['FTrackInfoId']) ) { return [ 'Code' => 0, 'Source' => '17track', 'Fallback' => $fallback ]; }
         return json_decode($register->body);
     }    
 
@@ -624,6 +907,10 @@ class parcelTracking extends eqLogic {
         if ( !is_object($eqLogic) ) {
             log::add('parcelTracking', 'debug', '└─End of update parcel carrier : unknown parcel');
             return null;
+        }
+        if ( self::useShip24($eqLogic) || $eqLogic->getConfiguration('source') == 'ship24' ) {
+            log::add('parcelTracking', 'debug', '└─Parcel with additional parameter or tracked via Ship24 : new registration');
+            return self::registerParcel($trackingId);
         }
         $trackInfoId = self::getTrackInfoId($eqLogic);
         if ( $trackInfoId == '' ) {
@@ -646,6 +933,14 @@ class parcelTracking extends eqLogic {
     public function archiveParcel() {
 
         log::add('parcelTracking', 'debug', '┌─Command execution : archiveParcel ('.$this->getName().')');
+        if ( $this->getConfiguration('source') == 'ship24' ) {
+            self::unsubscribeShip24Parcel($this);
+            $this->setConfiguration('archived', 1);
+            $this->save(true);
+            log::add('parcelTracking', 'debug', '└─End of parcel archive : Ship24 tracking stopped, last known state kept');
+            return true;
+        }
+
         try {
             $trackInfoId = self::getTrackInfoId($this);
             if ( $trackInfoId == '' ) {
@@ -690,6 +985,8 @@ class parcelTracking extends eqLogic {
             return false;
         }
 
+        if ( $this->getConfiguration('source') == 'ship24' ) { return $this->refreshShip24Parcel(); }
+
         $parcelData = self::findParcel($trackingId);
 
         if ( $parcelData === null ) {
@@ -698,63 +995,116 @@ class parcelTracking extends eqLogic {
             return false;
         }
 
-        $this->updateCmds($parcelData);
-        log::add('parcelTracking', 'debug', '└─End of parcel info refresh');
-        return true;
-    }
-
-    public function updateCmds($parcelData) {
-
-        $notification = false;
-
-        // trackInfoId
         if ( !empty($parcelData['FTrackInfoId']) && $this->getConfiguration('trackInfoId') != $parcelData['FTrackInfoId'] ) {
             $this->setConfiguration('trackInfoId', $parcelData['FTrackInfoId']);
             $this->save(true);
         }
 
-        //status
-        $state = isset($parcelData['FPackageState']) ? (int)$parcelData['FPackageState'] : null;
-        if ( $state !== null ) { $this->checkAndUpdateCmd('status', self::mapStatus($state)); } else { $this->checkAndUpdateCmd('status', __('Indisponible', __FILE__)); }
+        $this->updateCmds(parcelTracking_UserAPI::formatParcel($parcelData, config::byKey('timezone')));
+        log::add('parcelTracking', 'debug', '└─End of parcel info refresh');
+        return true;
+    }
 
-        //carrier : le 2e transporteur (dernier kilomètre) prime s'il existe
-        $carrierKey = !empty($parcelData['FSecondCarrier']) ? $parcelData['FSecondCarrier'] : ( isset($parcelData['FFirstCarrier']) ? $parcelData['FFirstCarrier'] : 0 );
+    /* Mise à jour des commandes à partir d'un colis au format commun des API (voir formatParcel() dans 3rdparty) */
+    public function updateCmds($parcel) {
+
+        $notification = false;
+        $unavailable = __('Indisponible', __FILE__);
+
+        //source : service de suivi (logo et lien vers son tableau de bord sur le widget)
+        $this->checkAndUpdateCmd('source', $parcel['source']);
+
+        //status
+        $this->checkAndUpdateCmd('status', ( $parcel['status'] != '' ) ? $parcel['status'] : $unavailable);
+
+        //carrier : transporteur fourni par la source (le 2e transporteur pour 17Track), sinon celui choisi dans l'équipement
+        $carrierKey = !empty($parcel['carrier']) ? $parcel['carrier'] : $this->getConfiguration('carrier');
         $this->checkAndUpdateCmd('carrier', self::getCarrierName($carrierKey));
 
         //origin - destination
-        $this->checkAndUpdateCmd('origin', self::getCountryIso(isset($parcelData['FFirstCountry']) ? $parcelData['FFirstCountry'] : 0));
-        $this->checkAndUpdateCmd('destination', self::getCountryIso(isset($parcelData['FSecondCountry']) ? $parcelData['FSecondCountry'] : 0));
+        $this->checkAndUpdateCmd('origin', ( $parcel['origin'] != '' ) ? $parcel['origin'] : $unavailable);
+        $this->checkAndUpdateCmd('destination', ( $parcel['destination'] != '' ) ? $parcel['destination'] : $unavailable);
 
-        //lastState - lastEvent - states - deliveryDate
-        $event = self::parseLastEvent($parcelData);
+        //lastState
         $lastEvent = null;
-
-        if ( $event !== null ) {
-            $this->checkAndUpdateCmd('lastState', str_replace("'", " ", $event['description']));
-            // Horodatage complet avec décalage (dd) en priorité, sinon heure locale sans fuseau (a)
-            if ( $event['datetime'] != '' ) { $lastEvent = $this->convertDate($event['datetime']); }
-            else if ( $event['time'] != '' ) { $lastEvent = $this->convertDate($event['time'], config::byKey('timezone')); }
+        if ( count($parcel['events']) > 0 ) {
+            $this->checkAndUpdateCmd('lastState', str_replace("'", " ", $parcel['events'][0]['description']));
+            if ( $parcel['events'][0]['datetime'] != '' ) { $lastEvent = $parcel['events'][0]['datetime']; }
         }
-        else { $this->checkAndUpdateCmd('lastState', __('Indisponible', __FILE__)); }
+        else { $this->checkAndUpdateCmd('lastState', $unavailable); }
 
+        //states : historique complet fourni par la source
+        if ( $parcel['fullHistory'] ) {
+            $states = [];
+            foreach ($parcel['events'] as $event) {
+                if ( $event['datetime'] != '' ) { $states[] = $this->formatState($event); }
+            }
+            if ( count($states) > 0 ) { $this->checkAndUpdateCmd('states', json_encode([ 'states' => $states ])); }
+        }
+
+        //lastEvent - deliveryDate
         if ( $lastEvent !== null ) {
             if ( $this->checklastEvent($lastEvent) == true ) {
                 $notification = true;
-                // Le compte ne fournit que le dernier évènement : l'historique est reconstitué au fil des rafraîchissements
-                $datetime = new DateTime($lastEvent);
-                $this->addState($datetime->format('d/m/Y'), $datetime->format('H\hi'), str_replace("'", " ", $event['location']), str_replace("'", " ", $event['description']));
+                // Source ne fournissant que le dernier évènement : l'historique est reconstitué au fil des rafraîchissements
+                if ( !$parcel['fullHistory'] ) {
+                    $state = $this->formatState($parcel['events'][0]);
+                    $this->addState($state['date'], $state['time'], $state['location'], $state['status']);
+                }
             }
             $this->checkAndUpdateCmd('lastEvent', $lastEvent);
 
-            if ( $state == 40 ) { $this->checkAndUpdateCmd('deliveryDate', $lastEvent); }
-            else { $this->checkAndUpdateCmd('deliveryDate', __('Indisponible', __FILE__)); }
+            if ( $parcel['status'] == 'Delivered' ) { $this->checkAndUpdateCmd('deliveryDate', $lastEvent); }
+            else { $this->checkAndUpdateCmd('deliveryDate', $unavailable); }
         }
         else {
-            $this->checkAndUpdateCmd('lastEvent', __('Indisponible', __FILE__));
-            $this->checkAndUpdateCmd('deliveryDate', __('Indisponible', __FILE__));
+            $this->checkAndUpdateCmd('lastEvent', $unavailable);
+            $this->checkAndUpdateCmd('deliveryDate', $unavailable);
         }
 
         if ( $notification == true ) { $this->sendNotification(); }
+    }
+
+    /* Évènement au format commun -> élément de la commande states */
+    private function formatState($event) {
+
+        $datetime = new DateTime($event['datetime']);
+        return [
+            "date" => $datetime->format('d/m/Y'),
+            "time" => $event['hasTime'] ? $datetime->format('H\hi') : '',
+            "location" => str_replace("'", " ", $event['location']),
+            "status" => str_replace("'", " ", $event['description'])
+        ];
+    }
+
+    /* Rafraîchissement d'un colis suivi via Ship24 (lecture des résultats gratuite, sans consommer le quota) */
+    public function refreshShip24Parcel()
+    {
+        $myShip24 = self::getShip24API();
+        if ( $myShip24 === null ) {
+            log::add('parcelTracking', 'debug', '└─Ship24 API key missing : last known state kept');
+            return false;
+        }
+
+        $trackerId = $this->getConfiguration('trackerId');
+        if ( $trackerId != '' ) { $result = $myShip24->getParcelResults($trackerId); }
+        else { $result = $myShip24->searchParcelResults(strtoupper(trim($this->getConfiguration('trackingId')))); }
+
+        $response = json_decode($result->body, true);
+        if ( !isset($response['data']['trackings'][0]) ) {
+            log::add('parcelTracking', 'debug', '└─Parcel not found in Ship24 : last known state kept');
+            return false;
+        }
+
+        $tracking = $response['data']['trackings'][0];
+        if ( $trackerId == '' && !empty($tracking['tracker']['trackerId']) ) {
+            $this->setConfiguration('trackerId', $tracking['tracker']['trackerId']);
+            $this->save(true);
+        }
+
+        $this->updateCmds(parcelTracking_Ship24API::formatParcel($tracking, config::byKey('timezone')));
+        log::add('parcelTracking', 'debug', '└─End of parcel info refresh (Ship24)');
+        return true;
     }
 
     /* Ajoute un évènement en tête de l'historique (commande states) */
@@ -765,13 +1115,6 @@ class parcelTracking extends eqLogic {
 
         array_unshift($states['states'], [ "date" => $date, "time" => $time, "location" => $location, "status" => $status ]);
         $this->checkAndUpdateCmd('states', json_encode($states));
-    }
-    
-    public function convertDate($date, $timezone = 'UTC') {
-
-        $datetime = new DateTime($date, new DateTimeZone($timezone));
-        $datetime->setTimezone(new DateTimeZone(config::byKey('timezone')));
-        return $datetime->format('Y-m-d\TH:i:sP');
     }
     
     public function checklastEvent($lastEvent) {
@@ -851,9 +1194,13 @@ class parcelTracking extends eqLogic {
         log::add('parcelTracking', 'debug', '┌─Command execution : refreshAll');
 
         $parcels = [];
+        $has17TrackParcels = false;
         foreach (eqLogic::byType('parcelTracking', true) as $parcelTracking) {
             // Hors widget global, colis archivés et colis sans numéro de suivi
-            if ( $parcelTracking->getConfiguration('eqLogicType') != 'global' && $parcelTracking->getConfiguration('archived') != 1 && trim($parcelTracking->getConfiguration('trackingId')) != '' ) { $parcels[] = $parcelTracking; }
+            if ( $parcelTracking->getConfiguration('eqLogicType') != 'global' && $parcelTracking->getConfiguration('archived') != 1 && trim($parcelTracking->getConfiguration('trackingId')) != '' ) {
+                $parcels[] = $parcelTracking;
+                if ( $parcelTracking->getConfiguration('source') != 'ship24' ) { $has17TrackParcels = true; }
+            }
         }
         if ( count($parcels) == 0 ) {
             log::add('parcelTracking', 'debug', '| No parcel to refresh');
@@ -861,16 +1208,20 @@ class parcelTracking extends eqLogic {
             return;
         }
 
-        // Un seul appel GetTrackInfoList pour tous les colis, réutilisé par chaque commande refresh
-        try {
-            self::getParcelsList(true);
-        } catch (Exception $e) {
-            log::add('parcelTracking', 'warning', '| Unable to retrieve the 17Track parcels list : '.$e->getMessage());
-            log::add('parcelTracking', 'debug', '└─End of refreshAll');
-            return;
+        // Un seul appel GetTrackInfoList pour tous les colis 17Track, réutilisé par chaque commande refresh
+        $list17Track = true;
+        if ( $has17TrackParcels ) {
+            try {
+                self::getParcelsList(true);
+            } catch (Exception $e) {
+                log::add('parcelTracking', 'warning', '| Unable to retrieve the 17Track parcels list : '.$e->getMessage());
+                $list17Track = false;
+            }
         }
 
         foreach ($parcels as $parcelTracking) {
+            // Liste 17Track indisponible : seuls les colis suivis via Ship24 sont rafraîchis
+            if ( !$list17Track && $parcelTracking->getConfiguration('source') != 'ship24' ) { continue; }
             $cmdRefresh = $parcelTracking->getCmd(null, 'refresh');
             if (!is_object($cmdRefresh) ) {
                 continue;
@@ -912,7 +1263,7 @@ class parcelTracking extends eqLogic {
         return $nbRemoved;
     }
 
-    public static function addParcel($name, $trackingId, $carrier)
+    public static function addParcel($name, $trackingId, $carrier, $postalCode = '')
     {
         log::add('parcelTracking', 'debug', '┌─Command execution : addParcel');
         $parcel = new parcelTracking();
@@ -920,9 +1271,10 @@ class parcelTracking extends eqLogic {
         $parcel->setName($name);
         $parcel->setConfiguration('trackingId', $trackingId);
         $parcel->setConfiguration('carrier', $carrier);
+        $parcel->setConfiguration('postalCode', trim($postalCode));
         if ( $carrier == "" ) { $log_carrier = "none"; }
         else { $log_carrier = $carrier; }
-        log::add('parcelTracking', 'debug', '| Add parcel (name : '.$name.' - trackingId : '.$trackingId.' - carrier : '.$log_carrier.')');
+        log::add('parcelTracking', 'debug', '| Add parcel (name : '.$name.' - trackingId : '.$trackingId.' - carrier : '.$log_carrier.' - postal code : '.( trim($postalCode) != '' ? 'set' : 'none' ).')');
         $parcel->save();
 
         parcelTracking::registerParcel($trackingId);
@@ -965,6 +1317,9 @@ class parcelTracking extends eqLogic {
         }
         
         log::add('parcelTracking', 'debug', '└─End of refreshCarriersList');
+
+        // Liste Ship24 et correspondances, calculées à partir des listes 17Track (uniquement avec une clé API Ship24)
+        if ( config::byKey('ship24ApiKey', 'parcelTracking') != '' ) { $result1['ship24'] = self::refreshShip24Couriers(); }
         return $result1;
     }
 
@@ -992,7 +1347,12 @@ class parcelTracking extends eqLogic {
 
     private static function updateJsonFile($url, $target, $requiredKeys, $fileName, $validateParameters = false) {
         
-        $previous = count(json_decode(file_get_contents($target, true)));
+        // Nombre d'entrées du fichier actuel (0 s'il n'existe pas encore)
+        $previous = 0;
+        if ( is_readable($target) ) {
+            $previousData = json_decode(file_get_contents($target), true);
+            if ( is_array($previousData) ) { $previous = count($previousData); }
+        }
         
         $jsonContent = file_get_contents($url);
         if ($jsonContent === false) {
@@ -1050,7 +1410,7 @@ class parcelTracking extends eqLogic {
         return [
             'success' => true,
             'count' => count($data),
-            'timestamp' => date('Y-m-d H:i', filemtime($target))
+            'timestamp' => date('d-m-Y H:i', filemtime($target))
         ];
     }
 }

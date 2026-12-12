@@ -45,7 +45,12 @@
 		<div class="pt-card__title"><i class="fas fa-chart-line pt-state-icon"></i>{{Progression}}
 			<span class="pt-card__aside">{{Étape}} <b class="stepText#id#">0/4</b></span>
 		</div>
-		<div class="pt-progress"><div class="pt-progress__fill progressFill#id#"></div></div>
+		<div class="pt-progress pt-progress--steps">
+			<span class="pt-progress__step progressStep#id#"></span>
+			<span class="pt-progress__step progressStep#id#"></span>
+			<span class="pt-progress__step progressStep#id#"></span>
+			<span class="pt-progress__step progressStep#id#"></span>
+		</div>
 		<div class="pt-last lastState#id#">-</div>
 		<div class="pt-chips">
 			<span class="pt-chip lastLocationChip#id#" title="{{Lieu}}"><i class="fas fa-map-marker-alt"></i><span class="lastLocation#id#">-</span></span>
@@ -64,9 +69,9 @@
 
 	<!-- Actions -->
 	<div class="pt-card pt-actions">
-		<button type="button" class="pt-action addParcel#id#" title="{{Ajouter un colis}}"><i class="fas fa-plus"></i></button>
+		<a class="pt-action pt-source sourceLink#id#" style="display: none;" target="_blank" rel="noopener"><span class="pt-source__logo"></span></a>
 		<button type="button" class="pt-action copyTrackingId#id#" title="{{Copier le numéro de suivi}}"><i class="far fa-copy"></i></button>
-		<button type="button" class="pt-action openTracking#id#" title="{{Ouvrir le suivi sur 17Track}}"><i class="fas fa-external-link-alt"></i></button>
+		<button type="button" class="pt-action addParcel#id#" title="{{Ajouter un colis}}"><i class="fas fa-plus"></i></button>
 		<button type="button" class="pt-action removeParcel#id#" title="{{Supprimer le colis}}"><i class="fas fa-trash-alt"></i></button>
 	</div>
 
@@ -96,6 +101,12 @@
 			NotFound: { label: "{{Introuvable}}", level: 'unknown', step: -1 }
 		};
 		var currentStatus#id# = '';
+
+		//----- Sources de suivi : tableau de bord du service (logo défini dans parcelTracking_dashboard_style_common.css)
+		var parcelSources#id# = {
+			'17track': { url: 'https://admin.17track.net/buyer/dashboard', title: "{{Ouvrir le tableau de bord 17Track}}" },
+			'ship24': { url: 'https://dashboard.ship24.com/', title: "{{Ouvrir le tableau de bord Ship24}}" }
+		};
 		var deliveryDate#id# = '';
 		var origin#id# = '';
 		var destination#id# = '';
@@ -164,10 +175,14 @@
 					autoOpen: false,
 					modal: true,
 					width: 400,
-					height: 209
+					height: 'auto',		// hauteur ajustée aux champs affichés (code postal, avertissement, source de suivi)
+					minHeight: 0
 				});
 			}
-			$('#mod_addParcel').load('index.php?v=d&plugin=parcelTracking&modal=addParcel.parcelTracking&eqLogic_id=#id#').dialog('open');
+			// Ouverture après chargement : fenêtre centrée sur sa hauteur réelle
+			$('#mod_addParcel').load('index.php?v=d&plugin=parcelTracking&modal=addParcel.parcelTracking&eqLogic_id=#id#', function () {
+				$('#mod_addParcel').dialog('open');
+			});
 		});
 
 		widget#id#.on('click', '.copyTrackingId#id#', function () {
@@ -182,10 +197,6 @@
 			field[0].select();
 			try { document.execCommand('copy'); done(); } catch (e) {}
 			field.remove();
-		});
-
-		widget#id#.on('click', '.openTracking#id#', function () {
-			window.open('https://t.17track.net/#nums=' + encodeURIComponent(trackingId#id#), '_blank', 'noopener');
 		});
 
 		widget#id#.on('click', '.removeParcel#id#', function () {
@@ -271,7 +282,9 @@
 			widget#id#.find('.step#id#').each(function (index) {
 				$(this).toggleClass('is-done', index <= step).toggleClass('is-current', index == step);
 			});
-			widget#id#.find('.progressFill#id#').css('width', ((step + 1) * 25) + '%');
+			widget#id#.find('.progressStep#id#').each(function (index) {
+				$(this).toggleClass('is-done', index <= step);
+			});
 			widget#id#.find('.stepText#id#').text((step + 1) + '/4');
 			updateDelivery#id#();
 		}
@@ -310,6 +323,18 @@
 			setText#id#('.lastState#id#', cleanValue#id#(_options.display_value));
 		}
 		jeedom.cmd.update['#lastState_id#']({display_value: '#lastState#'});
+
+		//----- Source de suivi : logo et lien (masqué si la source est inconnue)
+		jeedom.cmd.update['#source_id#'] = function(_options) {
+			var source = cleanValue#id#(_options.display_value);
+			var link = widget#id#.find('.sourceLink#id#').removeClass('is-17track is-ship24');
+			if ( !parcelSources#id#.hasOwnProperty(source) )  {
+				link.hide();
+				return;
+			}
+			link.addClass('is-' + source).attr('href', parcelSources#id#[source].url).attr('title', parcelSources#id#[source].title).show();
+		}
+		jeedom.cmd.update['#source_id#']({display_value: '#source#'});
 
 		//----- Historique : liste, date d'expédition (plus ancien évènement), lieu et heure du dernier évènement
 		jeedom.cmd.update['#states_id#'] = function(_options) {

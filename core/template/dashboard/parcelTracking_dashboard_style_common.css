@@ -318,6 +318,25 @@
 	transition: width 0.6s ease;
 }
 
+/* Progression découpée en 4 segments, un par étape (widget unique) */
+.parcelTracking_flat .pt-progress--steps {
+	display: flex;
+	gap: 4px;
+	overflow: visible;
+	background: transparent;
+}
+
+.parcelTracking_flat .pt-progress__step {
+	flex: 1;
+	background: var(--parceltracking-track);
+	border-radius: 8px;
+	transition: background 0.6s ease;
+}
+
+.parcelTracking_flat .pt-progress__step.is-done {
+	background: var(--pt-state);
+}
+
 .parcelTracking_flat .pt-last {
 	margin-top: 8px;
 	overflow: hidden;
@@ -514,6 +533,37 @@
 	border-radius: 4px;
 }
 
+.parcelTracking_flat .pt-row .pt-progress--steps {
+	gap: 3px;
+}
+
+.parcelTracking_flat .pt-row .pt-progress__step {
+	border-radius: 4px;
+}
+
+/* Source de suivi du colis (logo monochrome discret, même couleur que sur le widget du colis) */
+.parcelTracking_flat .pt-row__source {
+	flex: none;
+	width: 40px;
+	height: 10px;
+	opacity: 0.65;
+	background: var(--parceltracking-logo);
+	-webkit-mask: no-repeat center / contain;
+	mask: no-repeat center / contain;
+}
+
+.parcelTracking_flat .pt-row__source.is-17track {
+	-webkit-mask-image: url('../../img/logo_17track.svg');
+	mask-image: url('../../img/logo_17track.svg');
+}
+
+.parcelTracking_flat .pt-row__source.is-ship24 {
+	width: 34px;
+	height: 12px;
+	-webkit-mask-image: url('../../img/logo_ship24.svg');
+	mask-image: url('../../img/logo_ship24.svg');
+}
+
 .parcelTracking_flat .pt-row__remove {
 	display: grid;
 	flex: none;
@@ -566,6 +616,31 @@
 
 .parcelTracking_flat .pt-action:not(:disabled):hover {
 	border-color: var(--parceltracking-icon) !important;
+}
+
+/* Source de suivi : logo monochrome (couleur du thème) et lien vers le tableau de bord du service */
+.parcelTracking_flat .pt-source {
+	flex: 2.2;
+	text-decoration: none !important;
+}
+
+.parcelTracking_flat .pt-source__logo {
+	display: block;
+	width: 78px;
+	height: 18px;
+	background: var(--parceltracking-logo);
+	-webkit-mask: no-repeat center / contain;
+	mask: no-repeat center / contain;
+}
+
+.parcelTracking_flat .pt-source.is-17track .pt-source__logo {
+	-webkit-mask-image: url('../../img/logo_17track.svg');
+	mask-image: url('../../img/logo_17track.svg');
+}
+
+.parcelTracking_flat .pt-source.is-ship24 .pt-source__logo {
+	-webkit-mask-image: url('../../img/logo_ship24.svg');
+	mask-image: url('../../img/logo_ship24.svg');
 }
 
 .parcelTracking_flat .pt-action:disabled {

@@ -18,8 +18,9 @@
 
 	<!-- Actions -->
 	<div class="pt-card pt-actions">
+		<a class="pt-action pt-source is-17track" href="https://admin.17track.net/buyer/dashboard" target="_blank" rel="noopener" title="{{Ouvrir le tableau de bord 17Track}}"><span class="pt-source__logo"></span></a>
+		<a class="pt-action pt-source is-ship24 ship24Link#id#" href="https://dashboard.ship24.com/" target="_blank" rel="noopener" title="{{Ouvrir le tableau de bord Ship24}}"><span class="pt-source__logo"></span></a>
 		<button type="button" class="pt-action addParcel#id#" title="{{Ajouter un colis}}"><i class="fas fa-plus"></i></button>
-		<button type="button" class="pt-action openTracking#id#" title="{{Ouvrir les colis en cours sur 17Track}}"><i class="fas fa-external-link-alt"></i></button>
 		<button type="button" class="pt-action removeDelivered#id#" title="{{Supprimer les colis livrés}}"><i class="fas fa-trash-alt"></i></button>
 	</div>
 
@@ -33,6 +34,9 @@
 		var listParcels#id# = #listParcels#;
 		var parcels#id# = (listParcels#id# && Array.isArray(listParcels#id#.parcels)) ? listParcels#id#.parcels : [];
 		var filter#id# = 'all';
+
+		// Lien vers le tableau de bord Ship24 uniquement si une clé API Ship24 est renseignée
+		if ( '#ship24Enabled#' != '1' )  { widget#id#.find('.ship24Link#id#').hide(); }
 
 
 		//----- Statuts : libellé, couleur (classe is-*), étape (0 à 3, -1 si aucune) et filtre
@@ -155,10 +159,10 @@
 				var row = $('<li class="pt-card pt-row">'
 					+ '<span class="pt-status__icon"><i class="fas fa-box"></i></span>'
 					+ '<div class="pt-row__body">'
-					+ '<div class="pt-row__top"><span class="pt-value"></span><span class="pt-row__when"></span>'
+					+ '<div class="pt-row__top"><span class="pt-value"></span><span class="pt-row__source"></span><span class="pt-row__when"></span>'
 					+ '<button type="button" class="pt-row__remove"><i class="fas fa-times"></i></button></div>'
 					+ '<div class="pt-row__info"><b></b><span></span></div>'
-					+ '<div class="pt-progress"><div class="pt-progress__fill"></div></div>'
+					+ '<div class="pt-progress pt-progress--steps"><span class="pt-progress__step"></span><span class="pt-progress__step"></span><span class="pt-progress__step"></span><span class="pt-progress__step"></span></div>'
 					+ '</div></li>');
 
 				var info = [ cleanValue#id#(parcel.carrier), cleanValue#id#(parcel.lastState) ].filter(Boolean).join(' · ');
@@ -168,7 +172,14 @@
 				row.find('.pt-row__when').text(relativeDate#id#(parcel.lastEvent));
 				row.find('.pt-row__info b').text(item.status.label);
 				row.find('.pt-row__info span').text(info != '' ? ' · ' + info : '');
-				row.find('.pt-progress__fill').css('width', ((step + 1) * 25) + '%');
+				row.find('.pt-progress__step').each(function (index) {
+					$(this).toggleClass('is-done', index <= step);
+				});
+				var source = cleanValue#id#(parcel.source);
+				if ( source == '17track' || source == 'ship24' )  {
+					row.find('.pt-row__source').addClass('is-' + source).attr('title', source == 'ship24' ? "{{Suivi via Ship24}}" : "{{Suivi via 17Track}}");
+				}
+				else  { row.find('.pt-row__source').remove(); }
 				row.find('.pt-row__remove').attr('title', "{{Supprimer le colis}}").attr('data-eqlogic_id', parcel.id).attr('data-name', parcel.name || '');
 				list.append(row);
 			});
@@ -206,17 +217,14 @@
 					autoOpen: false,
 					modal: true,
 					width: 400,
-					height: 209
+					height: 'auto',		// hauteur ajustée aux champs affichés (code postal, avertissement, source de suivi)
+					minHeight: 0
 				});
 			}
-			$('#mod_addParcel').load('index.php?v=d&plugin=parcelTracking&modal=addParcel.parcelTracking&eqLogic_id=#id#').dialog('open');
-		});
-
-		// 17Track accepte jusqu'à 40 numéros séparés par des virgules
-		widget#id#.on('click', '.openTracking#id#', function () {
-			var numbers = parcels#id#.filter(function (parcel) { return getStatus#id#(parcel.status).group != 'done' && parcel.trackingId; })
-				.map(function (parcel) { return parcel.trackingId; }).slice(0, 40);
-			window.open('https://t.17track.net/' + (numbers.length > 0 ? '#nums=' + encodeURIComponent(numbers.join(',')) : ''), '_blank', 'noopener');
+			// Ouverture après chargement : fenêtre centrée sur sa hauteur réelle
+			$('#mod_addParcel').load('index.php?v=d&plugin=parcelTracking&modal=addParcel.parcelTracking&eqLogic_id=#id#', function () {
+				$('#mod_addParcel').dialog('open');
+			});
 		});
 
 		widget#id#.on('click', '.removeDelivered#id#', function () {

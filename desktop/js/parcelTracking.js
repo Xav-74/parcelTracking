@@ -93,6 +93,10 @@ function addCmdToTable(_cmd) {
 };
 
 
+/* Source de suivi actuelle du colis affiché : ship24, 17track ou '' si pas encore enregistré */
+var currentSource = '';
+
+
 /* Fonction effectué au moment de l'affichage de l'équipement */
 function printEqLogic(_eqLogic) {
 
@@ -109,7 +113,100 @@ function printEqLogic(_eqLogic) {
 			element.style.display = 'block';
 		});
 	}
+	currentSource = getCurrentSource(_eqLogic);
+	checkCarrierParameters();
 }
+
+
+function getCurrentSource(_eqLogic) {
+
+	var configuration = ( _eqLogic && _eqLogic.configuration ) ? _eqLogic.configuration : {};
+	if ( configuration.source == 'ship24' ) { return 'ship24'; }
+	if ( configuration.trackInfoId ) { return '17track'; }
+	return '';
+}
+
+
+/* Transporteur à paramètre additionnel : champ code postal (suivi via Ship24) ou avertissement si aucune clé API Ship24 */
+function checkCarrierParameters() {
+
+	var select = document.getElementById('sel_carrier');
+	var option = select.options[select.selectedIndex];
+	var hasParameters = ( option && option.dataset.parameters ) ? true : false;
+	var hasPostalCode = ( option && option.dataset.postalCode ) ? true : false;		// seul paramètre accepté par Ship24
+	var viaShip24 = ( hasPostalCode && ship24Enabled == 1 );
+	document.getElementById('div_postalCode').style.display = viaShip24 ? '' : 'none';
+	document.getElementById('div_carrierWarning').style.display = ( hasParameters && !viaShip24 ) ? '' : 'none';
+	document.getElementById('span_carrierWarningShip24').style.display = hasPostalCode ? '' : 'none';
+	updateTrackingSource(hasPostalCode);
+}
+
+
+/* Annonce la source de suivi du prochain enregistrement (17Track ou Ship24) et affiche la source actuelle */
+function updateTrackingSource(hasPostalCode) {
+
+	var postalCode = document.querySelector('.eqLogicAttr[data-l2key="postalCode"]').value.trim();
+	var quota = String(ship24Quota).split(' / ');
+	var used = parseInt(quota[0]);
+	var limit = parseInt(quota[1]);
+	var quotaKnown = ( !isNaN(used) && !isNaN(limit) );
+	var quotaReached = ( quotaKnown && used >= limit );
+	var quotaText = quotaKnown ? ' <span class="label label-default">' + used + ' / ' + limit + ' {{utilisés}}</span>' : '';
+	var level = 'info';
+	var message = '';
+
+	if ( hasPostalCode && ship24Enabled == 1 && postalCode == '' ) {
+		level = 'warning';
+		message = '<i class="fas fa-exclamation-triangle"></i> {{Code postal requis pour un suivi via Ship24 : sinon suivi via 17Track, probablement incomplet}}';
+	}
+	else if ( hasPostalCode && ship24Enabled == 1 ) {
+		if ( currentSource == 'ship24' ) {
+			level = 'success';
+			message = '{{Suivi assuré par}} : <b>Ship24</b>';
+		}
+		else if ( quotaReached ) {
+			level = 'danger';
+			message = '<i class="fas fa-exclamation-triangle"></i> {{Quota Ship24 atteint}} (' + used + ' / ' + limit + ') : {{ce colis sera suivi via 17Track, sans code postal. Suivi probablement incomplet}}';
+		}
+		else if ( currentSource == '17track' ) {
+			level = 'warning';
+			message = '{{Bascule vers}} <b>Ship24</b> {{au prochain enregistrement : 1 suivi du quota}}' + quotaText;
+		}
+		else {
+			level = 'success';
+			message = '{{Suivi assuré par}} : <b>Ship24</b>. {{L\'enregistrement utilisera 1 suivi du quota}}' + quotaText;
+		}
+	}
+	else if ( currentSource == 'ship24' ) {
+		level = 'warning';
+		message = '{{Retour vers}} <b>17Track</b> {{au prochain enregistrement}}';
+	}
+	else { message = '{{Suivi assuré par}} : <b>17Track</b>'; }
+
+	var div = document.getElementById('div_trackingSource');
+	div.className = 'alert alert-' + level + ' pt-field__content';
+	div.innerHTML = '<span>' + message + '</span>';		// un seul élément dans le conteneur flex : espaces du texte conservés
+
+	var span = document.getElementById('span_currentSource');
+	span.className = ( currentSource == 'ship24' ) ? 'label label-success' : 'label label-info';
+	span.textContent = ( currentSource == 'ship24' ) ? 'Ship24' : '17Track';
+	document.getElementById('div_currentSource').style.display = ( currentSource != '' ) ? '' : 'none';
+}
+
+
+/* Source actuelle renvoyée par l'enregistrement */
+function setCurrentSource(result) {
+
+	if ( result && result.Source ) {
+		currentSource = result.Source;
+		checkCarrierParameters();
+	}
+}
+
+
+document.getElementById('sel_carrier').addEventListener('change', checkCarrierParameters);
+parcelTrackingCarrierSearch('searchCarrier', 'sel_carrier');
+document.querySelector('.eqLogicAttr[data-l2key="postalCode"]').addEventListener('input', checkCarrierParameters);
 
 
 /* Fonction permettant l'enregistrement du colis chez 17Track */
@@ -134,10 +231,17 @@ function register()  {
 				return;
 			}
 			else  {
-				if ( data.result?.Code == 0 ) {
+				if ( data.result?.Code == 0 && data.result?.Fallback == 'quota_limit_reached' ) {
+					$('#div_alert').showAlert({message: '{{Quota Ship24 atteint : colis enregistré et suivi via 17Track, sans code postal}}', level: 'warning'});
+				}
+				else if ( data.result?.Code == 0 ) {
 					$('#div_alert').showAlert({message: '{{Enregistrement terminé avec succès}}', level: 'success'});
 				}
+				else if ( data.result?.Code == 'quota_limit_reached' ) {
+					$('#div_alert').showAlert({message: '{{Quota Ship24 atteint : le suivi Ship24 existant est conservé}}', level: 'warning'});
+				}
 				else { $('#div_alert').showAlert({message: '{{Erreur lors de l\'enregistrement du colis}} (code '+data.result?.Code+')', level: 'danger'}); }
+				setCurrentSource(data.result);
 			}
 		}
 	});
@@ -171,6 +275,7 @@ function updateCarrier()  {
 				}
 				else if ( data.result.Code == 0 ) {
 					$('#div_alert').showAlert({message: '{{Mise à jour du transporteur terminée avec succès}}', level: 'success'});
+					setCurrentSource(data.result);
 				}
 				else { $('#div_alert').showAlert({message: '{{Erreur lors de la mise à jour du transporteur}} (code '+data.result.Code+')', level: 'danger'}); }
 			}

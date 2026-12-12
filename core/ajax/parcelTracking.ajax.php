@@ -41,7 +41,7 @@ try {
 	}
 
     if (init('action') == 'addParcel') {
-		$result = parcelTracking::addParcel(init('name'), init('trackingId'), init('carrier'));
+		$result = parcelTracking::addParcel(init('name'), init('trackingId'), init('carrier'), init('postalCode'));
 		ajax::success($result);
 	}
 
@@ -61,6 +61,16 @@ try {
 
     if (init('action') == 'testConnection') {
         $result = parcelTracking::testConnection(init('email'), init('password'));
+        ajax::success($result);
+    }
+
+    if (init('action') == 'testShip24') {
+        $result = parcelTracking::testShip24(init('apiKey'));
+        ajax::success($result);
+    }
+
+    if (init('action') == 'refreshShip24Couriers') {
+        $result = parcelTracking::refreshShip24Couriers(init('apiKey'));
         ajax::success($result);
     }
 

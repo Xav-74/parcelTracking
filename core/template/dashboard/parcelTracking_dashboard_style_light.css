@@ -19,6 +19,9 @@
 	--parceltracking-inset: #d5dbe3;
 	--parceltracking-shadow: none;
 
+	/* Logo de la source de suivi (17Track, Ship24) : couleur du texte */
+	--parceltracking-logo: var(--parceltracking-text);
+
 	/* Barres de progression */
 	--parceltracking-track: #cbd2dc;
 

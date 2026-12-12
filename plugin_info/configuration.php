@@ -41,12 +41,16 @@ if (is_readable($carrierFile)) {
     }
 }
 
+$ship24Info = parcelTracking::getShip24CouriersInfo();
+$ship24Count = ( $ship24Info !== null ) ? $ship24Info['count'].' '.__('entrées', __FILE__).' - '.$ship24Info['mapped'].' '.__('correspondances', __FILE__) : '--';
+$ship24Update = ( $ship24Info !== null ) ? $ship24Info['timestamp'] : __('Jamais', __FILE__);
+
 ?>
 
 <form class="form-horizontal">
     <fieldset>
     
-    <legend><i class="fas fa-wrench"></i> {{Paramètres 17track}}</legend>
+    <legend><i class="fas fa-shipping-fast"></i> {{Paramètres 17track}}</legend>
 
     <div class="form-group">
         <label class="col-sm-4 control-label">{{Email}}
@@ -87,7 +91,7 @@ if (is_readable($carrierFile)) {
 
     <div class="form-group">
         <label class="col-sm-4 control-label">{{Liste des transporteurs}}
-            <sup><i class="fas fa-question-circle tooltips" title="{{Actualisez la liste locale des transporteurs depuis 17track}}"></i></sup>
+            <sup><i class="fas fa-question-circle tooltips" title="{{Actualisez la liste locale des transporteurs depuis 17track (puis la liste Ship24 si une clé API est renseignée)}}"></i></sup>
         </label>
         <div class="col-sm-4">
             <div class="input-group" style="margin-bottom:0px !important">
@@ -100,6 +104,51 @@ if (is_readable($carrierFile)) {
         </div>
     </div>
         
+    <legend><i class="fas fa-shipping-fast"></i> {{Paramètres Ship24 (optionnel)}}</legend>
+
+    <div class="form-group">
+        <label class="col-sm-4 control-label">{{Clé API Ship24}}
+            <sup><i class="fas fa-question-circle tooltips" title="{{Optionnel - Clé de l'offre Tracking API de Ship24 (10 colis gratuits par mois).<br/> Utilisée uniquement pour les transporteurs demandant un code postal (Mondial Relay, Colis Privé...)}}"></i></sup>
+        </label>
+        <div class="col-sm-4">
+            <div class="input-group" style="margin-bottom:0px !important">
+                <input id="ship24ApiKey" class="inputPassword configKey form-control" data-l1key="ship24ApiKey"/>
+                <span class="input-group-btn">
+					<a class="btn btn-default form-control bt_showPass" style="height: 32px; width: 28px"><i class="fas fa-eye"></i></a>
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label class="col-sm-4 control-label">{{Colis Ship24 utilisés ce mois}}
+            <sup><i class="fas fa-question-circle tooltips" title="{{La vérification teste la clé API et récupère le quota de l'offre Ship24}}"></i></sup>
+        </label>
+        <div class="col-sm-4">
+            <div class="input-group" style="margin-bottom:0px !important">
+                <input id="div_ship24Quota" class="form-control configKey" data-l1key="ship24Quota" placeholder="xx / xx" value="" readonly/>
+                <span class="input-group-btn" title="{{Teste la clé API et vérifie le quota Ship24}}">
+                    <a id="bt_testShip24" class="btn btn-warning" style="height: 32px; width: 28px"><i class="fas fa-check-square"></i></a>
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label class="col-sm-4 control-label">{{Liste des transporteurs Ship24}}
+            <sup><i class="fas fa-question-circle tooltips" title="{{Actualisez la liste des transporteurs Ship24 et les correspondances avec les transporteurs 17track.<br/> Chargée automatiquement à la sauvegarde de la configuration si elle n'existe pas, puis chaque jour}}"></i></sup>
+        </label>
+        <div class="col-sm-4">
+            <div class="input-group" style="margin-bottom:0px !important">
+                <input id="ship24_carrier_count" class="form-control" value="<?php echo htmlspecialchars($ship24Count, ENT_QUOTES, 'UTF-8'); ?>" readonly />
+                <span class="input-group-btn" title="{{Actualiser}}">
+                    <a id="bt_refreshShip24Couriers" class="btn btn-primary" style="height: 32px; width: 28px"><i class="fas fa-sync"></i></a>
+                </span>
+            </div>
+            <span class="help-block"><?php echo __('Dernière mise à jour', __FILE__); ?> : <span id="ship24_carrier_last_update"><?php echo htmlspecialchars($ship24Update, ENT_QUOTES, 'UTF-8'); ?></span></span>
+        </div>
+    </div>
+    
     <legend><i class="fas fa-cogs"></i> {{Paramètres optionnels du plugin}}</legend>
 
     <div class="form-group">
@@ -260,6 +309,79 @@ if (is_readable($carrierFile)) {
         });
     };
 
+    /* Fonction permettant de tester la clé API Ship24 et de récupérer le quota */
+    document.getElementById('bt_testShip24').addEventListener('click', function() {
+        testShip24();
+    });
+
+    function testShip24()  {
+
+        $('#div_alert').showAlert({message: '{{Vérification de la clé API Ship24}}', level: 'warning'});
+        $.ajax({
+            type: "POST",
+            url: "plugins/parcelTracking/core/ajax/parcelTracking.ajax.php",
+            data: {
+                action: "testShip24",
+                apiKey: $('#ship24ApiKey').value(),
+                },
+            dataType: 'json',
+                error: function (request, status, error) {
+                handleAjaxError(request, status, error);
+                },
+            success: function (data) {
+
+                if (data.state != 'ok') {
+                    $('#div_alert').showAlert({message: '{{Erreur lors de la vérification de la clé API Ship24}}', level: 'danger'});
+                    return;
+                }
+                else  {
+                    if ( data.result.success == true ) {
+                        $('#div_ship24Quota').val(data.result.used+' / '+data.result.limit);
+                        $('#div_alert').showAlert({message: '{{Clé API Ship24 valide}}', level: 'success'});
+                    }
+                    else { $('#div_alert').showAlert({message: '{{Clé API Ship24 invalide ou offre Tracking API inactive}}', level: 'danger'}); }
+                }
+            }
+        });
+    };
+
+    /* Fonction permettant l'update de la liste des transporteurs Ship24 et des correspondances avec 17Track */
+    document.getElementById('bt_refreshShip24Couriers').addEventListener('click', function() {
+        refreshShip24Couriers();
+    });
+
+    function refreshShip24Couriers()  {
+
+        if ( $('#ship24ApiKey').value() == '' ) {
+            $('#div_alert').showAlert({message: '{{Renseignez d\'abord la clé API Ship24}}', level: 'warning'});
+            return;
+        }
+        $('#div_alert').showAlert({message: '{{Mise à jour en cours}}', level: 'warning'});
+        $.ajax({
+            type: "POST",
+            url: "plugins/parcelTracking/core/ajax/parcelTracking.ajax.php",
+            data: {
+                action: "refreshShip24Couriers",
+                apiKey: $('#ship24ApiKey').value(),
+                },
+            dataType: 'json',
+                error: function (request, status, error) {
+                handleAjaxError(request, status, error);
+                },
+            success: function (data) {
+
+                if ( data.state == 'ok' && data.result != null && data.result['success'] == true ) {
+                    $('#ship24_carrier_count').val(data.result['count'] + ' {{entrées}} - ' + data.result['mapped'] + ' {{correspondances}}');
+                    $('#ship24_carrier_last_update').text(data.result['timestamp']);
+                    $('#div_alert').showAlert({message: '{{Mise à jour de la liste des transporteurs Ship24 réalisée avec succès}}', level: 'success'});
+                }
+                else {
+                    $('#div_alert').showAlert({message: '{{Erreur lors de la mise à jour de la liste des transporteurs Ship24}}', level: 'danger'});
+                }
+            }
+        });
+    };
+
     /* Fonction permettant l'envoi d'une notification de test*/
     document.getElementById('bt_testNotifications').addEventListener('click', function() {
         testNotifications();
@@ -318,8 +440,12 @@ if (is_readable($carrierFile)) {
                 }
                 else  {
                     if ( data.result != null && data.result['success'] == true ) {
-                        $('#carrier_count').text(data.result['count']+'{{ entrées}}');
+                        $('#carrier_count').val(data.result['count'] + ' {{entrées}}');
                         $('#carrier_last_update').text(data.result['timestamp']);
+                        if ( data.result['ship24'] != null && data.result['ship24']['success'] == true ) {
+                            $('#ship24_carrier_count').val(data.result['ship24']['count'] + ' {{entrées}} - ' + data.result['ship24']['mapped'] + ' {{correspondances}}');
+                            $('#ship24_carrier_last_update').text(data.result['ship24']['timestamp']);
+                        }
                         $('#div_alert').showAlert({message: '{{Mise à jour de la liste des transporteurs réalisée avec succès}}', level: 'success'});
                     }
                     else {
