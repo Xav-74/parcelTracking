@@ -5,7 +5,7 @@
 
 /* ---------- Conteneur ---------- */
 
-/* Même marge (12px) en haut, en bas et sur les côtés.
+/* Même marge (12px) en haut, en bas et sur les côtés, plus la bordure (1px).
    Toutes les hauteurs sont fixes : la hauteur du widget (widgetHeight dans les templates) en découle exactement. */
 .parcelTracking_flat {
 	display: flex !important;
@@ -17,6 +17,7 @@
 	text-align: left;
 	line-height: normal;
 	background: var(--parceltracking-widget) !important;
+	border: 1px solid var(--parceltracking-border) !important;		/* même bordure que les cartes (remplace la bordure Jeedom #border#) */
 	border-radius: 18px !important;
 	box-shadow: var(--parceltracking-shadow);
 }
@@ -117,6 +118,20 @@
 
 .parcelTracking_flat .pt-refresh:hover {
 	filter: brightness(1.15);
+}
+
+/* Le bouton porte les classes natives "cmd refresh" (rotation de l'icône pendant les actions, gérée par Jeedom) :
+   on neutralise les styles du cœur prévus pour la petite icône de la barre de titre standard */
+div.eqLogic-widget.parcelTracking_flat span.pt-refresh.cmd.refresh {
+	position: static !important;		/* mobile : le cœur le place en absolu (right: 0) */
+	margin: 0 !important;
+}
+
+div.eqLogic-widget.parcelTracking_flat span.pt-refresh.cmd.refresh > i,
+div.eqLogic-widget.parcelTracking_flat span.pt-refresh.cmd.refresh > i:hover {
+	margin: 0 !important;				/* mobile : le cœur ajoute margin-top: 6px */
+	font-size: 13px !important;
+	color: #ffffff !important;
 }
 
 /* ---------- Eléments génériques ---------- */

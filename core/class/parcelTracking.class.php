@@ -748,6 +748,10 @@ class parcelTracking extends eqLogic {
 		$replace['#version#'] = $_version;
 		$replace['#trackingId'.$this->getId().'#'] = $this->getConfiguration('trackingId');
 		$replace['#ship24Enabled#'] = ( config::byKey('ship24ApiKey', 'parcelTracking') != '' ) ? 1 : 0;
+
+		// Version des feuilles de style (date de la plus récente) : ajoutée à leur URL pour que les navigateurs ne gardent pas une ancienne version en cache
+		$cssFiles = glob(__DIR__ . '/../template/dashboard/*.css');
+		$replace['#css_version#'] = $cssFiles ? max(array_map('filemtime', $cssFiles)) : 0;
         
 		// Traitement des commandes infos
 		foreach ($this->getCmd('info') as $cmd) {

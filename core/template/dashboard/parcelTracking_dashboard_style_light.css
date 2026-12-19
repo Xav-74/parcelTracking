@@ -36,8 +36,8 @@
 	/* États */
 	--parceltracking-ok: #059669;
 	--parceltracking-ok-bg: rgba(5, 150, 105, 0.10);
-	--parceltracking-warn: #d97706;
-	--parceltracking-warn-bg: rgba(217, 119, 6, 0.12);
+	--parceltracking-warn: #fbbf24;
+	--parceltracking-warn-bg: rgba(251, 191, 36, 0.18);
 	--parceltracking-alert: #dc2626;
 	--parceltracking-alert-bg: rgba(220, 38, 38, 0.10);
 }

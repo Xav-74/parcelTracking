@@ -138,6 +138,11 @@ $ship24Quota = config::byKey('ship24Quota', 'parcelTracking');
 			return;
 		}
 			
+		// Fermeture immédiate : l'enregistrement (création, inscription sur 17Track ou Ship24, rafraichissement des widgets) prend quelques secondes
+		$('#btn_add').prop('disabled', true);		// évite un double clic (colis créé deux fois)
+		if ( $('#mod_addParcel').hasClass('ui-dialog-content') )  { $('#mod_addParcel').dialog('close'); }
+		$('#div_alert').showAlert({message: '{{Ajout du colis en cours...}}', level: 'info'});
+
 		$.ajax({
 			type: "POST",
 			url: "plugins/parcelTracking/core/ajax/parcelTracking.ajax.php", 
@@ -159,8 +164,10 @@ $ship24Quota = config::byKey('ship24Quota', 'parcelTracking');
 				}
 				else  {
 					$('#div_alert').showAlert({message: '{{Colis créé}}', level: 'success'});
-					$('#mod_addParcel').dialog( "close" );
 				}
+			},
+			complete: function () {
+				$('#btn_add').prop('disabled', false);
 			}
 		})		
 			

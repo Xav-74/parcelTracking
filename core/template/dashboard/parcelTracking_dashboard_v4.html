@@ -1,4 +1,4 @@
-<div class="eqLogic-widget eqLogic noResize parcelTracking parcelTracking_flat parcelTracking_widget parcelTracking_widget_#id# is-unknown" style="min-width:385px !important; max-width:385px !important; min-height:603px; max-height:603px; border:#border#; color:#color#; #style#;" data-eqType="#eqType#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" data-eqLogic_id="#id#" data-eqLogic_uid="#uid#" data-version="dashboard">
+<div class="eqLogic-widget eqLogic noResize parcelTracking parcelTracking_flat parcelTracking_widget parcelTracking_widget_#id# is-unknown" style="min-width:385px !important; max-width:385px !important; min-height:605px; max-height:605px; border:#border#; color:#color#; #style#;" data-eqType="#eqType#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" data-eqLogic_id="#id#" data-eqLogic_uid="#uid#" data-version="dashboard">
 
 	<!-- Barre de titre personnalisée : icône à la couleur de l'état, nom, dernier évènement et rafraichissement -->
 	<div class="pt-header">
@@ -7,7 +7,7 @@
 			<a href="#eqLink#" class="pt-header__name">#name_display# <span class="object_name">#object_name#</span></a>
 			<div class="pt-header__sub">{{Dernière mise à jour}} : <span class="lastEvent#id#">-</span></div>
 		</div>
-		<button type="button" class="pt-refresh pt-cmd" data-cmd_id="#refresh_id#" title="{{Rafraichir les informations}}"><i class="fas fa-sync-alt"></i></button>
+		<span class="pt-refresh pt-cmd cmd refresh" data-cmd_id="#refresh_id#" title="{{Rafraichir les informations}}"><i class="fas fa-sync-alt"></i></span>
 	</div>
 
 	<!-- Informations : transporteur, trajet, date d'expédition, livraison -->
@@ -82,8 +82,8 @@
 		var widget#id# = $('.parcelTracking_widget_#id#');
 		var trackingId#id# = '#trackingId#id##';
 
-		// Hauteur exacte (contenu à hauteurs fixes + 12px de marge en haut et en bas, cf. parcelTracking_dashboard_style_common.css)
-		var widgetHeight#id# = 603;
+		// Hauteur exacte (contenu à hauteurs fixes + 12px de marge et 1px de bordure en haut et en bas, cf. parcelTracking_dashboard_style_common.css)
+		var widgetHeight#id# = 605;
 		widget#id#.css('min-height', widgetHeight#id#);
 		widget#id#.css('max-height', widgetHeight#id#);
 
@@ -163,6 +163,8 @@
 
 
 		//----- Actions
+		// Mécanisme natif : jeedom.cmd.execute retrouve le widget via l'élément .cmd[data-cmd_id] cliqué
+		// et fait tourner l'icône .cmd.refresh (classe spinning) jusqu'à la fin de l'action
 		widget#id#.on('click', '.pt-cmd', function () {
 			jeedom.cmd.execute({id: $(this).data('cmd_id')});
 		});
@@ -222,6 +224,7 @@
 		//----- Theme colors
 		// Charge (ou remplace) une feuille de style : un seul <link> par fichier, même avec plusieurs widgets / changements de thème
 		function loadCss#id#(key, href) {
+			href += '?v=#css_version#';		// version des CSS (cf. toHtml) : évite une ancienne feuille en cache après une mise à jour
 			var link = document.querySelector('link[data-parceltracking-css="' + key + '"]');
 			if ( !link )  {
 				link = document.createElement('link');
