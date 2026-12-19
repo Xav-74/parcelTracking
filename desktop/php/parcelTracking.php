@@ -11,6 +11,14 @@ sendVarToJS('ship24Enabled', ( config::byKey('ship24ApiKey', 'parcelTracking') !
 sendVarToJS('ship24Quota', config::byKey('ship24Quota', 'parcelTracking'));
 $eqLogics = eqLogic::byType($plugin->getId());
 
+// Colis d'un côté, widget global de l'autre (toujours présent : il ne compte pas comme un colis)
+$parcels = [];
+$globalWidgets = [];
+foreach ($eqLogics as $eqLogic) {
+	if ( $eqLogic->getConfiguration('eqLogicType') == 'global' ) { $globalWidgets[] = $eqLogic; }
+	else { $parcels[] = $eqLogic; }
+}
+
 ?>
 
 <div class="row row-overflow">
@@ -50,7 +58,7 @@ $eqLogics = eqLogic::byType($plugin->getId());
 
 		<legend><i class="fas fa-box"></i> {{Mes colis}}</legend>
 		<?php
-		if (count($eqLogics) == 0) {
+		if (count($parcels) == 0) {
 			echo '<br><div class="text-center" style="font-size:1.2em;font-weight:bold;">{{Aucun colis trouvé, cliquer sur "Ajouter" pour commencer}}</div>';
 		} else {
 			// Champ de recherche
@@ -63,43 +71,37 @@ $eqLogics = eqLogic::byType($plugin->getId());
 			echo '</div>';
 			// Liste des équipements du plugin
 			echo '<div class="eqLogicThumbnailContainer">';
-			foreach ($eqLogics as $eqLogic) {
-				if ( $eqLogic->getConfiguration('eqLogicType') == 'parcel' || $eqLogic->getConfiguration('eqLogicType') == '' ) {
-					$opacity = ($eqLogic->getIsEnable()) ? '' : 'disableCard';
-					echo '<div class="eqLogicDisplayCard cursor ' . $opacity . '" data-eqLogic_id="' . $eqLogic->getId() . '">';
-					echo '<img src="' . $eqLogic->getImage() . '"/>';
-					echo '<br>';
-					echo '<span class="name">' . $eqLogic->getHumanName(true, true) . '</span>';
-					echo '<span class="hiddenAsCard displayTableRight hidden">';
-					//echo ($eqLogic->getIsVisible() == 1) ? '<i class="fas fa-eye" title="{{Equipement visible}}"></i>' : '<i class="fas fa-eye-slash" title="{{Equipement non visible}}"></i>';
-					echo '</span>';
-					echo '</div>';
-				}
+			foreach ($parcels as $eqLogic) {
+				$opacity = ($eqLogic->getIsEnable()) ? '' : 'disableCard';
+				echo '<div class="eqLogicDisplayCard cursor ' . $opacity . '" data-eqLogic_id="' . $eqLogic->getId() . '">';
+				echo '<img src="' . $eqLogic->getImage() . '"/>';
+				echo '<br>';
+				echo '<span class="name">' . $eqLogic->getHumanName(true, true) . '</span>';
+				echo '<span class="hiddenAsCard displayTableRight hidden">';
+				//echo ($eqLogic->getIsVisible() == 1) ? '<i class="fas fa-eye" title="{{Equipement visible}}"></i>' : '<i class="fas fa-eye-slash" title="{{Equipement non visible}}"></i>';
+				echo '</span>';
+				echo '</div>';
 			}	
 			echo '</div>';
 		}
 		
-		/*if (count($eqLogics) == 0) {
-			echo '<br><div class="text-center" style="font-size:1.2em;font-weight:bold;">{{Aucun colis trouvé, cliquer sur "Ajouter" pour commencer}}</div>';
-		} else {
-			// Liste des widgets du plugin
+		// Widget global : affiché même sans colis
+		if (count($globalWidgets) > 0) {
 			echo '<legend><i class="fas fa-palette"></i> {{Widget dédié géré par le plugin}}</legend>';
 			echo '<div class="eqLogicThumbnailContainer">';
-			foreach ($eqLogics as $eqLogic) {
-				if ( $eqLogic->getConfiguration('eqLogicType') == 'global' ) {	
-					$opacity = ($eqLogic->getIsEnable()) ? '' : 'disableCard';
-					echo '<div class="eqLogicDisplayCard cursor ' . $opacity . '" data-eqLogic_id="' . $eqLogic->getId() . '">';
-					echo '<img src="' . $eqLogic->getImage() . '"/>';
-					echo '<br>';
-					echo '<span class="name">' . $eqLogic->getHumanName(true, true) . '</span>';
-					echo '<span class="hiddenAsCard displayTableRight hidden">';
-					//echo ($eqLogic->getIsVisible() == 1) ? '<i class="fas fa-eye" title="{{Equipement visible}}"></i>' : '<i class="fas fa-eye-slash" title="{{Equipement non visible}}"></i>';
-					echo '</span>';
-					echo '</div>';
-				}
+			foreach ($globalWidgets as $eqLogic) {
+				$opacity = ($eqLogic->getIsEnable()) ? '' : 'disableCard';
+				echo '<div class="eqLogicDisplayCard cursor ' . $opacity . '" data-eqLogic_id="' . $eqLogic->getId() . '">';
+				echo '<img src="' . $eqLogic->getImage() . '"/>';
+				echo '<br>';
+				echo '<span class="name">' . $eqLogic->getHumanName(true, true) . '</span>';
+				echo '<span class="hiddenAsCard displayTableRight hidden">';
+				//echo ($eqLogic->getIsVisible() == 1) ? '<i class="fas fa-eye" title="{{Equipement visible}}"></i>' : '<i class="fas fa-eye-slash" title="{{Equipement non visible}}"></i>';
+				echo '</span>';
+				echo '</div>';
 			}
 			echo '</div>';
-		}*/
+		}
 		?>
 	</div> <!-- /.eqLogicThumbnailDisplay -->
 
