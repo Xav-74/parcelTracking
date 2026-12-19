@@ -38,6 +38,7 @@ class parcelTracking extends eqLogic {
     private static $_parcelsData = null;
     private static $_carriers = null;
     private static $_carrierCountries = null;
+    private static $_refreshAllInProgress = false;                                    // refreshAll en cours : widget global rafraîchi une seule fois, à la fin
 
 
     /*     * ***********************Methode static*************************** */
@@ -1184,6 +1185,20 @@ class parcelTracking extends eqLogic {
         }
     }
 
+    /* Rafraîchit le widget global : sa liste de colis est construite à l'affichage (buidListWidget) */
+    public static function refreshGlobalWidget() {
+
+        $globalWidget = eqLogic::byLogicalId('parcelTracking_widget', 'parcelTracking');
+        if ( is_object($globalWidget) && $globalWidget->getIsEnable() == 1 ) {
+            $globalWidget->refreshWidget();
+        }
+    }
+
+    public static function isRefreshAllInProgress() {
+
+        return self::$_refreshAllInProgress;
+    }
+
     public static function refreshAll() {
 
         log::add('parcelTracking', 'debug', '┌─Command execution : refreshAll');
@@ -1214,6 +1229,7 @@ class parcelTracking extends eqLogic {
             }
         }
 
+        self::$_refreshAllInProgress = true;
         foreach ($parcels as $parcelTracking) {
             // Liste 17Track indisponible : seuls les colis suivis via Ship24 sont rafraîchis
             if ( !$list17Track && $parcelTracking->getConfiguration('source') != 'ship24' ) { continue; }
@@ -1223,6 +1239,10 @@ class parcelTracking extends eqLogic {
             }
             $cmdRefresh->execCmd();
         }
+        self::$_refreshAllInProgress = false;
+
+        self::refreshGlobalWidget();
+        log::add('parcelTracking', 'debug', '| Global widget refreshed');
         log::add('parcelTracking', 'debug', '└─End of refreshAll');
     }
 
@@ -1448,8 +1468,12 @@ class parcelTrackingCmd extends cmd {
             echo 'Exception : ',  $e->getMessage(), "\n";
             log::add('parcelTracking', 'debug', '└─Command execution error : '.$logicalId.' - '.$e->getMessage());
         }
-            
-        $eqLogic->refreshWidget();
+
+        // refreshAll rafraîchit lui-même le widget global (une seule fois, après tous les colis)
+        if ( $logicalId != 'refreshAll' ) { $eqLogic->refreshWidget(); }
+
+        // Colis rafraîchi seul (bouton du widget) : le widget global affiche aussi son état
+        if ( $logicalId == 'refresh' && !parcelTracking::isRefreshAllInProgress() ) { parcelTracking::refreshGlobalWidget(); }
     }
 
     /*     * **********************Getteur Setteur*************************** */
