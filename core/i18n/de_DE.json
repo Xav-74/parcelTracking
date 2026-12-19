@@ -128,6 +128,7 @@
     },
     "plugins\/parcelTracking\/desktop\/modal\/addParcel.parcelTracking.php": {
         "401 - Accès non autorisé": "401 - Nicht autorisierter Zugriff",
+        "Ajout du colis en cours...": "Paket wird gerade hinzugefügt...",
         "Ajouter": "Addieren",
         "Aucun transporteur": "Keine Transporteure",
         "Ce transporteur demande un paramètre additionnel (code postal, date d'expédition...) que le plugin ne peut pas transmettre à 17Track : le suivi risque de ne pas aboutir": "Dieser Spediteur verlangt eine zusätzliche Angabe (Postleitzahl, Versanddatum ...), die das Plugin nicht an 17Track übermitteln kann: Die Sendungsverfolgung funktioniert möglicherweise nicht.",
